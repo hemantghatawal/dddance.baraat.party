@@ -256,7 +256,7 @@ display: none;
 	.enter_input::-moz-selection {
 		background-color: #eee;color:#111;
 	}
-	..enter_input::-o-selection {
+	.enter_input::-o-selection {
 		background-color: #eee;color:#111;
 	}
 	.enter_input::-ms-selection {
