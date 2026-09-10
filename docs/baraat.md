@@ -20,9 +20,9 @@ Everything readable is in `js/`. The obfuscated application bundle,
 | `js/baraat-car.js` | The band truck |
 | `js/baraat-crowd.js` | All the dancers, their formations, and the marching gait |
 | `js/baraat-views.js` | Where the camera stands: the free one and four fixed ones |
-| `js/baraat-ui.js` | The small on-screen control strip |
+| `js/baraat-ui.js` | Everything the viewer touches: mode keys, camera rail, music bar |
 | `js/baraat.js` | The conductor: the only thing the bundle talks to |
-| `css/baraat.css` | Styling for the control strip |
+| `css/baraat.css` | One visual language, for our controls and the app's |
 
 The bundle's four hooks are one line each, in `Render.render` (update),
 `Sharing.load_default_scene` (start and camera) and `Sharing.clear_all_models`
@@ -451,7 +451,42 @@ no fixed relationship to the authored ones here. These meshes are simply always
 submitted (`frustumCulled = false`), which is what the count staying at 189 all the
 way round now demonstrates.
 
-## 16. Checking it
+## 16. The interface
+
+Everything the viewer touches shares one language: warm dark glass, a marigold
+accent picked to sit with the dusk street behind it, and labels in small
+letterspaced caps. `css/baraat.css` is loaded **after** `css.css` on purpose — it
+restyles the app's own controls from outside rather than editing them, so nothing
+in the original stylesheet had to change.
+
+| Where | What |
+| --- | --- |
+| Opening card | Title, one line on what this is, the enter button, and the three shortcuts |
+| Top left | SPACE and F, showing which is currently running |
+| Right rail | The five cameras, each with an icon and a name |
+| Above the bottom bar | The music bar |
+| Bottom bar | The app's own buttons, wearing drawn icons instead of jpegs |
+
+**Two things are hidden rather than deleted.** The seven-slot model editor down
+the left and the app's look / grab / both strip are both still in the page, so
+the app's own code can keep talking to them; they are simply never shown. That
+also solves a question the rail would otherwise raise: the app, not us, decides
+whether a drag turns the camera or moves a model, so the rail clicks the app's
+hidden look button once on the way up and dragging turns the camera from then on.
+
+**Changing the music is one click.** The bar shows the track and its genre, with
+previous, next and mute either side; the title opens the full list. None of it
+reimplements the audio — next and previous move `_G.SONG_INDEX` and call the
+app's `play()`, and mute presses the app's own mute button, which knows how to
+fade and restore the volume. The song list, which used to be white italics on
+black, wears the same glass as everything else, and modal overlays now stack
+above the controls instead of underneath them.
+
+The bottom-bar icons are drawn in `js/baraat-ui.js` as small inline SVGs and put
+inside the app's existing buttons, so every click handler the app bound is
+untouched -- only the dated jpeg inside each button is replaced.
+
+## 17. Checking it
 
 ```sh
 node --check build/js14.js
@@ -482,8 +517,8 @@ with the party, that the background and fog are held against the app putting its
 own back, and that teardown hands everything over unchanged.
 
 Then open <http://localhost:8000>, press ENTER, and check the whole cycle by hand:
-dancing, SPACE, SPACE again, F, F again, ESC — plus the existing controls, the
-library, the sliders and a browser resize.
+dancing, SPACE, SPACE again, F, F again, ESC, the five cameras, the music bar
+and the track list — plus a browser resize.
 
 One console error is not yours: `ajax/get_from_db_for_library.php` contains a
 placeholder response (`{"error":"no tok"}`) and has since the first commit. Its

@@ -1,59 +1,409 @@
-/* The baraat's own small strip of UI: what the keys do, who is still arriving,
-   and -- because a phone has no spacebar -- buttons that do the same thing. */
+/* The baraat's interface.
+ *
+ * One visual language for everything the viewer touches: a warm dark glass, a
+ * marigold accent picked to sit with the dusk street behind it, and labels in
+ * small letterspaced caps. Everything here is additive -- it restyles the app's
+ * own controls from outside rather than editing css.css, which is why this
+ * stylesheet is loaded after it.
+ */
 
-.baraat_hud {
+:root {
+    --baraat-glass: rgba(26, 19, 23, 0.56);
+    --baraat-glass-strong: rgba(18, 13, 17, 0.88);
+    --baraat-line: rgba(255, 236, 214, 0.16);
+    --baraat-line-soft: rgba(255, 236, 214, 0.09);
+    --baraat-ink: rgba(255, 245, 235, 0.88);
+    --baraat-ink-dim: rgba(255, 245, 235, 0.46);
+    --baraat-accent: #ffb347;
+    --baraat-accent-ink: #2a1a05;
+    --baraat-radius: 11px;
+    --baraat-blur: blur(13px) saturate(1.15);
+    --baraat-font: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* Things the baraat does not use. They stay in the page so the app's own code
+   can keep talking to them; they are simply never shown.
+     - the seven-slot model editor down the left
+     - the app's look / grab / both strip, replaced by the camera rail */
+.slider_container_desktop,
+.slider_container_mobile,
+.controls_buttons,
+.controls_buttons_mobile { display: none !important; }
+
+/* ---------------------------------------------------------------- the shell */
+
+.baraat_panel {
+    background: var(--baraat-glass);
+    border: 1px solid var(--baraat-line);
+    border-radius: var(--baraat-radius);
+    -webkit-backdrop-filter: var(--baraat-blur);
+    backdrop-filter: var(--baraat-blur);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+.baraat_hud,
+.baraat_rail,
+.baraat_music {
     position: fixed;
-    left: 44px;
-    top: 12px;
     z-index: 60;
     display: none;
-    font-family: Helvetica, Arial, sans-serif;
-    letter-spacing: 1px;
+    font-family: var(--baraat-font);
+    color: var(--baraat-ink);
     -webkit-user-select: none;
     user-select: none;
-    pointer-events: none;
 }
 
 .baraat_hud.is_visible { display: block; }
+.baraat_rail.is_visible,
+.baraat_music.is_visible { display: flex; }
 
-.baraat_hud_keys { display: flex; gap: 6px; pointer-events: auto; }
+/* ------------------------------------------------- what SPACE and F do (top) */
+
+.baraat_hud { left: 14px; top: 14px; }
+.baraat_hud_keys { display: flex; gap: 8px; }
 
 .baraat_key {
-    background: rgba(12, 12, 14, 0.42);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 3px;
-    color: rgba(255, 255, 255, 0.72);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px 7px 8px;
     cursor: pointer;
     font-size: 10px;
-    line-height: 1;
-    padding: 7px 9px;
-    transition: background 120ms ease, color 120ms ease;
-    white-space: nowrap;
+    letter-spacing: 1.4px;
+    color: var(--baraat-ink-dim);
+    transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
 }
 
-.baraat_key:hover { background: rgba(12, 12, 14, 0.72); color: #fff; }
+.baraat_key b {
+    display: inline-block;
+    min-width: 44px;
+    padding: 4px 7px;
+    border: 1px solid var(--baraat-line);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--baraat-ink);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-align: center;
+}
+
+.baraat_key:hover { color: var(--baraat-ink); }
 .baraat_key.is_on {
-    background: rgba(255, 214, 120, 0.85);
-    border-color: rgba(255, 214, 120, 0.9);
-    color: #241a00;
+    border-color: rgba(255, 179, 71, 0.55);
+    color: var(--baraat-accent);
 }
-
-.baraat_key b { font-weight: 700; opacity: 0.95; }
-.baraat_key span { opacity: 0.62; margin-left: 5px; }
+.baraat_key.is_on b {
+    background: var(--baraat-accent);
+    border-color: var(--baraat-accent);
+    color: var(--baraat-accent-ink);
+}
 
 .baraat_arriving {
-    color: rgba(255, 255, 255, 0.55);
+    margin-top: 8px;
+    padding: 5px 10px;
+    display: inline-block;
     font-size: 9px;
-    margin-top: 6px;
+    letter-spacing: 1.4px;
+    color: var(--baraat-ink-dim);
     opacity: 0;
-    transition: opacity 400ms ease;
+    transition: opacity 380ms ease;
 }
-
 .baraat_arriving.is_visible { opacity: 1; }
 
-/* Phones: sit above the app's own bottom toolbar rather than beside it. */
+/* --------------------------------------------------- the camera rail (right) */
+
+.baraat_rail {
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+}
+
+.baraat_view {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 9.5px;
+    letter-spacing: 1.5px;
+    white-space: nowrap;
+    color: var(--baraat-ink-dim);
+    transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.baraat_view svg { width: 14px; height: 14px; flex: none; opacity: 0.75; }
+.baraat_view:hover { color: var(--baraat-ink); background: rgba(255, 255, 255, 0.06); }
+.baraat_view.is_on {
+    background: rgba(255, 179, 71, 0.16);
+    border-color: rgba(255, 179, 71, 0.5);
+    color: var(--baraat-accent);
+}
+.baraat_view.is_on svg { opacity: 1; }
+
+/* --------------------------------------------------------- the music bar */
+
+.baraat_music {
+    left: 50%;
+    bottom: 74px;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+}
+
+.baraat_note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    cursor: pointer;
+    color: var(--baraat-ink-dim);
+    transition: color 140ms ease, background 140ms ease;
+}
+.baraat_note:hover { color: var(--baraat-ink); background: rgba(255, 255, 255, 0.07); }
+.baraat_note svg { width: 14px; height: 14px; pointer-events: none; }
+.baraat_note.is_muted { color: var(--baraat-accent); }
+
+.baraat_track {
+    min-width: 190px;
+    max-width: 300px;
+    padding: 0 10px;
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+}
+.baraat_track_name {
+    font-size: 10px;
+    letter-spacing: 1.3px;
+    color: var(--baraat-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.baraat_track_genre {
+    margin-top: 2px;
+    font-size: 8px;
+    letter-spacing: 1.6px;
+    color: var(--baraat-ink-dim);
+}
+
+/* ------------------------------------------- the app's bottom bar, restyled */
+
+.ui_buttons {
+    bottom: 16px !important;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    background: var(--baraat-glass);
+    border: 1px solid var(--baraat-line);
+    border-radius: var(--baraat-radius);
+    -webkit-backdrop-filter: var(--baraat-blur);
+    backdrop-filter: var(--baraat-blur);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+.ui_buttons .ui_button,
+.ui_buttons .ui_button_big {
+    width: 34px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 7px !important;
+    background: transparent !important;
+    color: var(--baraat-ink-dim);
+    opacity: 1 !important;
+    transition: color 140ms ease, background 140ms ease;
+}
+
+.ui_buttons .ui_button:hover,
+.ui_buttons .ui_button_big:hover {
+    color: var(--baraat-ink);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.ui_buttons .ui_button svg { width: 15px; height: 15px; pointer-events: none; }
+.ui_buttons .ui_button img { display: none; }
+
+/* ------------------------------------------------------- the full track list */
+
+/* The overlays are modal, so they belong above our own controls rather than
+   underneath them: the app stacks them at 20 to 41, and the baraat sits at 60. */
+.songs, .songs_close, .msg_darken, .msg, .msg_close, .library, .about { z-index: 220 !important; }
+
+.songs { background: rgba(12, 8, 11, 0.86) !important; }
+.songs_fit { font-family: var(--baraat-font); }
+
+.songs_container {
+    width: min(520px, 88vw) !important;
+    padding: 6px !important;
+    background: var(--baraat-glass);
+    border: 1px solid var(--baraat-line);
+    border-radius: var(--baraat-radius);
+    -webkit-backdrop-filter: var(--baraat-blur);
+    backdrop-filter: var(--baraat-blur);
+}
+
+.songs_container .song {
+    height: auto !important;
+    margin: 0 !important;
+    padding: 10px 14px !important;
+    border: 0 !important;
+    border-radius: 7px;
+    background: transparent !important;
+    cursor: pointer;
+    transition: background 140ms ease;
+}
+.songs_container .song:hover { background: rgba(255, 255, 255, 0.07) !important; }
+
+.songs_container .song_name,
+.songs_container .song_genre {
+    font-family: var(--baraat-font) !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    font-size: 10px !important;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+}
+.songs_container .song_name { color: var(--baraat-ink) !important; }
+.songs_container .song_genre { color: var(--baraat-ink-dim) !important; }
+
+.mute_button {
+    display: inline-block;
+    width: auto !important;
+    margin-bottom: 12px !important;
+    padding: 9px 20px !important;
+    border: 1px solid var(--baraat-line) !important;
+    border-radius: 8px !important;
+    background: var(--baraat-glass);
+    color: var(--baraat-ink) !important;
+    font-family: var(--baraat-font);
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+}
+.mute_button:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* ------------------------------------------------------- the opening screen */
+
+/* The app lays this card out as a fixed 300x100 box with an absolutely
+   positioned button inside it, which is why everything used to sit on top of
+   everything else. It becomes an ordinary centred card that grows with its
+   contents. */
+.enter_content2 {
+    width: 360px !important;
+    height: auto !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    padding: 34px 34px 28px;
+    background: var(--baraat-glass-strong);
+    border: 1px solid var(--baraat-line);
+    border-radius: 16px;
+    -webkit-backdrop-filter: var(--baraat-blur);
+    backdrop-filter: var(--baraat-blur);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    font-family: var(--baraat-font);
+}
+
+.enter_content2 .enter_title {
+    width: auto !important;
+    font-family: var(--baraat-font) !important;
+    font-size: 26px !important;
+    font-weight: 500 !important;
+    letter-spacing: 7px !important;
+    color: var(--baraat-ink) !important;
+    text-transform: uppercase;
+}
+
+.enter_content2 .enter_tagline {
+    margin: 12px auto 22px;
+    max-width: 300px;
+    font-size: 10px;
+    line-height: 1.7;
+    letter-spacing: 1.6px;
+    color: var(--baraat-ink-dim);
+    text-transform: uppercase;
+}
+
+.enter_content2 .enter_button2 {
+    position: static !important;
+    width: 100% !important;
+    box-sizing: border-box;
+    padding: 14px 20px !important;
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: var(--baraat-accent) !important;
+    color: var(--baraat-accent-ink) !important;
+    font-family: var(--baraat-font) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 2.4px !important;
+    line-height: 1 !important;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 140ms ease, box-shadow 140ms ease;
+    box-shadow: 0 8px 26px rgba(255, 179, 71, 0.24);
+}
+.enter_content2 .enter_button2:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 32px rgba(255, 179, 71, 0.32);
+}
+
+.enter_content2 .enter_keys {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 12px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--baraat-line-soft);
+    font-size: 9px;
+    letter-spacing: 1.6px;
+    color: var(--baraat-ink-dim);
+    text-transform: uppercase;
+}
+.enter_content2 .enter_keys b {
+    display: inline-block;
+    margin: 0 3px;
+    padding: 3px 6px;
+    border: 1px solid var(--baraat-line);
+    border-radius: 5px;
+    color: var(--baraat-ink);
+    font-weight: 700;
+}
+
+/* --------------------------------------------------------------- phones */
+
 @media (max-width: 760px) {
-    .baraat_hud { left: 8px; top: auto; bottom: 54px; }
-    .baraat_key { font-size: 9px; padding: 8px 8px; }
+    .baraat_hud { left: 10px; top: 10px; }
+    .baraat_key { padding: 6px 9px 6px 6px; gap: 6px; }
     .baraat_key span { display: none; }
+    .baraat_key b { min-width: 38px; }
+
+    .baraat_rail { right: 10px; padding: 6px; gap: 4px; }
+    .baraat_view { padding: 8px 9px; font-size: 8.5px; letter-spacing: 1px; }
+
+    .baraat_music { bottom: 68px; gap: 2px; }
+    .baraat_track { min-width: 120px; max-width: 46vw; padding: 0 6px; }
+    .baraat_track_genre { display: none; }
+
+    .ui_buttons { bottom: 12px !important; }
+    .enter_content2 { width: min(340px, 84vw) !important; padding: 28px 22px 24px; }
+    .enter_content2 .enter_title { font-size: 19px !important; letter-spacing: 4px !important; }
+    .enter_content2 .enter_keys { display: none; }
 }
