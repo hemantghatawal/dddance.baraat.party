@@ -12,7 +12,7 @@
     // The street runs along the world X axis. The truck model's own forward
     // direction is local +X, so travelling towards +X needs no extra rotation.
     const ROAD = Object.freeze({
-        halfWidth: 4.6,   // Scene units from the centre line out to a kerb.
+        halfWidth: 6,     // Scene units from the centre line out to a kerb.
         surfaceY: 0.002,  // Just above y=0, so the road never z-fights the ground.
         heading: 1        // Direction of travel along X.
     });
@@ -23,8 +23,17 @@
         spotlight: 'spotlight'    // One soloist dances inside a U of onlookers.
     });
 
+    /* How much room the band truck takes up. The crowd needs this to keep its
+       formation off the truck, and the truck scales its model to match, so both
+       agree without either having to wait for the other to load. */
+    const TRUCK = Object.freeze({
+        length: 5.4,     // Scene units nose to tail: a band truck beside 2-unit people.
+        halfWidth: 1.35,
+        laneZ: -1.9      // Its lane: the far half of the road.
+    });
+
     // The truck writes here every frame. The road and the crowd only read it.
-    const truck = { x: 0, z: 0, speed: 0, moving: false };
+    const truck = { x: 0, z: TRUCK.laneZ, speed: 0, moving: false };
 
     const listeners = [];
     let mode = MODES.dance;
@@ -60,7 +69,8 @@
     function reset() {
         mode = MODES.dance;
         ready = false;
-        truck.x = truck.z = truck.speed = 0;
+        truck.x = truck.speed = 0;
+        truck.z = TRUCK.laneZ;
         truck.moving = false;
         announce({ reset: true });
     }
@@ -88,6 +98,7 @@
 
     window.BaraatStage = Object.freeze({
         ROAD,
+        TRUCK,
         MODES,
         truck,
         get mode() { return mode; },

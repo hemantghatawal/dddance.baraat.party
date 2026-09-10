@@ -59,7 +59,11 @@ const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-rear-left', 'whe
 
     let car = start();
     assert.equal(car.rotation.y, 0, 'Straight route needs no turn: local +X is the road direction');
-    assert.equal(car.position.z, api.CONFIG.laneZ, 'Truck holds its lane');
+    assert.equal(car.position.z, stage.TRUCK.laneZ, 'Truck holds its lane');
+    const measured = new THREE.Box3().setFromObject(car);
+    assert.ok(Math.abs((measured.max.x - measured.min.x) - stage.TRUCK.length) < 0.01,
+        'Truck is scaled to the length the rest of the scene expects');
+    assert.ok(Math.abs(measured.min.y) < 0.01, 'Scaling keeps the tires on the road');
 
     // --- Parked while the crowd dances.
     for (let i = 0; i < 120; i++) api.update(1 / 60);
@@ -78,7 +82,8 @@ const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-rear-left', 'whe
     assert.ok(Math.abs(stage.truck.x - car.position.x) < 1e-9, 'Truck position is published to the stage');
 
     // --- Tire rotation matches distance travelled: d / r radians.
-    const radius = car.getObjectByName(WHEELS[0]).userData.wheelRadius;
+    // The radius is stored on the unscaled model, so scale it the same way.
+    const radius = car.getObjectByName(WHEELS[0]).userData.wheelRadius * api.modelScale;
     const beforeX = car.position.x, beforeRoll = roll(car);
     for (let i = 0; i < 60; i++) api.update(1 / 60);
     const travelled = car.position.x - beforeX;

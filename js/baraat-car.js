@@ -16,7 +16,6 @@
         cruiseSpeed: 1.15,   // Scene units per second at full pace.
         acceleration: 0.55,  // How fast it reaches or leaves that pace.
         startX: 0,
-        laneZ: -1.5,         // Sits on the far half of the road; the crowd fills the near half.
         maxDelta: 0.1        // Longest frame step honoured, so tab switches do not teleport it.
     });
 
@@ -25,6 +24,7 @@
     let wheels = [];
     let position = CONFIG.startX;
     let speed = 0;
+    let modelScale = 1;
 
     function dispose(root) {
         const geometries = new Set(), materials = new Set();
@@ -40,7 +40,7 @@
     function publish() {
         const truck = window.BaraatStage.truck;
         truck.x = position;
-        truck.z = CONFIG.laneZ;
+        truck.z = window.BaraatStage.TRUCK.laneZ;
         truck.speed = speed;
         truck.moving = speed > 0.001;
     }
@@ -53,6 +53,7 @@
         }
         car = null;
         wheels = [];
+        modelScale = 1;
         position = CONFIG.startX;
         speed = 0;
         publish();
@@ -60,7 +61,7 @@
 
     function place() {
         car.rotation.y = 0; // Local +X already points the way the road runs.
-        car.position.set(position, 0, CONFIG.laneZ);
+        car.position.set(position, 0, window.BaraatStage.TRUCK.laneZ);
     }
 
     function start(scene) {
@@ -78,6 +79,15 @@
             }
             car = root;
             car.name = 'baraat-car';
+            /* The prepared asset is 2.8 units nose to tail. Beside dancers who are
+               nearly two units tall that reads as a toy, so it is scaled up to the
+               length the rest of the scene has agreed on. Scaling the whole model
+               keeps its tires on the road; the rolling maths below divides by the
+               same factor, because a wheel's radius is measured before scaling. */
+            const measured = new THREE.Box3().setFromObject(root);
+            const length = measured.max.x - measured.min.x;
+            modelScale = length > 0.01 ? window.BaraatStage.TRUCK.length / length : 1;
+            car.scale.setScalar(modelScale);
             wheels = parts.map(wheel => {
                 // Rolling and steering need separate pivots so the axle can turn
                 // without changing the axis the tire spins around. The route is
@@ -128,13 +138,14 @@
         place();
         for (const { wheel, radius } of wheels) {
             // Rolling forward turns the tire the negative way around its own Z axis.
-            wheel.rotation.z = (wheel.rotation.z - distance / radius) % (Math.PI * 2);
+            wheel.rotation.z = (wheel.rotation.z - distance / (radius * modelScale)) % (Math.PI * 2);
         }
     }
 
     window.BaraatCar = Object.freeze({
         start, update, clear, CONFIG,
         get position() { return position; },
-        get speed() { return speed; }
+        get speed() { return speed; },
+        get modelScale() { return modelScale; }
     });
 }());

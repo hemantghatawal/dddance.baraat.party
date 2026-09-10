@@ -10,9 +10,10 @@
     'use strict';
 
     const CONFIG = Object.freeze({
-        margin: 1.18,     // Leave a little air around the party when fitting the camera.
+        margin: 1.12,     // Leave a little air around the party when fitting the camera.
+        headroom: 1.6,    // Vertical room for the dancers and the truck's roof.
         minDistance: 9,
-        maxDistance: 34
+        maxDistance: 40
     });
 
     let framing = null;   // { camera, controls } once the opening camera exists.
@@ -36,15 +37,22 @@
         if (!framing) return;
         const { camera, controls } = framing;
         const bounds = partyBounds();
-        // A sphere that contains the party, seen through the narrower of the two
-        // field-of-view angles, tells us how far back the camera has to sit.
-        const radius = Math.hypot(bounds.halfX, bounds.halfZ) * CONFIG.margin;
+        /* The party is a long, shallow rectangle, not a ball, so fitting a sphere
+           around it would push the camera much further back than it needs to be
+           and leave the crowd tiny. Instead each screen axis is fitted separately
+           and the camera takes whichever of the two distances is larger.
+
+           Across the screen we need the length of the street the party occupies.
+           Up the screen we need the depth of the crowd as the tilted camera sees
+           it, plus enough room for the dancers themselves and the truck. */
         const vertical = THREE.Math.degToRad(camera.fov) / 2;
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-        const distance = Math.min(
-            CONFIG.maxDistance,
-            Math.max(CONFIG.minDistance, radius / Math.tan(Math.min(vertical, horizontal)))
-        );
+        const tilt = Math.asin(Math.min(1, Math.max(-1, framing.direction.y)));
+        const halfUp = bounds.halfZ * Math.sin(Math.PI / 2 - tilt) + CONFIG.headroom;
+        const distance = Math.min(CONFIG.maxDistance, Math.max(CONFIG.minDistance, CONFIG.margin * Math.max(
+            bounds.halfX / Math.tan(horizontal),
+            halfUp / Math.tan(vertical)
+        )));
 
         const target = new THREE.Vector3(bounds.centerX, framing.targetY, bounds.centerZ);
         const direction = framing.direction.clone().multiplyScalar(distance);
@@ -92,7 +100,9 @@
     }
 
     function update(delta) {
-        if (document.hidden) return;
+        // No check for a hidden tab here: every module already clamps how much
+        // time one frame may represent, so returning to the page catches up
+        // smoothly rather than teleporting, and a hidden pane still animates.
         for (const part of parts()) part.update(delta);
         followParty();
     }
