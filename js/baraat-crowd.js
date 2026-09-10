@@ -27,6 +27,15 @@
         walkSpeed: 1.75,      // Fastest a dancer closes on their place, units/second.
         turnSpeed: 3.4,       // Radians per second when turning to face something.
         timingSpread: 0.14,   // +/- variation in playback rate, so nobody is in lockstep.
+        chaseSpeed: 2.4,      // Top speed while running the truck down, units/second.
+        blendTime: 0.28,      // Seconds to cross from dancing to marching and back.
+        strideCycle: 1.55,    // Ground covered by one full left-right stride, at full height.
+        hipSwing: 0.62,       // Radians the thigh swings at a jog.
+        kneeBend: 0.95,       // Radians the knee folds at the top of the lift.
+        armSwing: 0.45,
+        elbowBend: 0.5,
+        leanForward: 0.14,    // Radians of chase in the spine.
+        bob: 0.07,            // Metres the body rises on each step.
         facingJitter: 0.4,    // Radians of "not everyone stands perfectly square".
         modelForward: 0       // Extra yaw if the character models face away from +Z.
     });
@@ -210,29 +219,37 @@
         materials.forEach(material => material.dispose());
     }
 
-    /* How tall this character actually stands.
+    /* How tall this character actually stands, and where the ground is.
      *
-     * Two measurements are needed. Most models are sized by their mesh, but a few
-     * (Ackbub, for one) have a small mesh stretched over a much larger skeleton,
-     * and measuring only the mesh would leave them towering over everyone. Taking
-     * whichever of the two is bigger sizes both kinds correctly. */
+     * The obvious measurement -- a bounding box round the model -- does not work
+     * here. These are skinned meshes: the vertices are placed by the skeleton at
+     * draw time, and three.js measures the geometry as it was authored, before any
+     * of that. For most of these models that box comes out empty or nonsensical,
+     * which is exactly why the app's own sizing leaves Ackbub six units tall.
+     *
+     * The skeleton is the honest measure, and every character in this catalog has
+     * the same Mixamo bones. The topmost is HeadTop_End, at the crown of the skull,
+     * so a little is added for hair and hats; the lowest is a toe, just above the
+     * sole, so a little is taken off the bottom. A model with no skeleton at all
+     * falls back to the bounding box. */
     function measure(root) {
         root.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(root);
         const point = new THREE.Vector3();
-        let boneTop = -Infinity, boneBottom = Infinity;
+        let top = -Infinity, bottom = Infinity, skeleton = false;
         root.traverse(part => {
             if (!part.isBone) return;
             part.getWorldPosition(point);
-            boneTop = Math.max(boneTop, point.y);
-            boneBottom = Math.min(boneBottom, point.y);
+            top = Math.max(top, point.y);
+            bottom = Math.min(bottom, point.y);
+            skeleton = true;
         });
-        const meshHeight = bounds.isEmpty() ? 0 : bounds.max.y - bounds.min.y;
-        const boneHeight = boneTop > boneBottom ? boneTop - boneBottom : 0;
-        // A skeleton stops at the top of the skull, so allow a little for the head.
-        const height = Math.max(meshHeight, boneHeight * 1.08);
-        const floor = Math.min(bounds.isEmpty() ? 0 : bounds.min.y, boneBottom);
-        return { height: height > 0.001 ? height : 1, floor: Number.isFinite(floor) ? floor : 0 };
+        if (skeleton && top > bottom) {
+            const span = top - bottom;
+            return { height: span * 1.08, floor: bottom - span * 0.03 };
+        }
+        const bounds = new THREE.Box3().setFromObject(root);
+        if (bounds.isEmpty()) return { height: 1, floor: 0 };
+        return { height: Math.max(0.001, bounds.max.y - bounds.min.y), floor: bounds.min.y };
     }
 
     function addDancer(model, dance, slot, gltf) {
@@ -244,8 +261,12 @@
         const { height, floor } = measure(root);
         const scale = CONFIG.targetHeight / height;
         root.scale.setScalar(scale);
-        root.position.y = -floor * scale;       // Put their feet on the road.
+        const groundY = -floor * scale;         // Put their feet on the road.
+        root.position.y = groundY;
         holder.add(root);
+
+        // Read the rest pose before the dance clip has a chance to move anything.
+        const rig = captureGait(root);
 
         const mixer = new THREE.AnimationMixer(root);
         const clip = gltf.animations && gltf.animations[0];
@@ -270,7 +291,11 @@
             action: action,
             slot: slot,
             scale: scale,
-            height: CONFIG.targetHeight,
+            groundY: groundY,
+            rig: rig,
+            phase: random() * Math.PI * 2, // Nobody starts on the same foot.
+            pace: 0,
+            marchWeight: 0,
             facingJitter: 0,
             random: random
         };
@@ -284,8 +309,14 @@
 
     /* In a baraat you face the music, so a resting dancer turns towards the truck.
        atan2(dx, dz) is the yaw that aims the model's local +Z at the target. */
-    function wantedFacing(dancer) {
+    function wantedFacing(dancer, chasing) {
+        if (chasing) return travelFacing() + dancer.facingJitter * 0.35;
         return aimAt(dancer.holder.position.x, dancer.holder.position.z) + dancer.facingJitter;
+    }
+
+    // Facing the way the procession is going: aim local +Z down the road.
+    function travelFacing() {
+        return Math.atan2(window.BaraatStage.ROAD.heading, 0) + CONFIG.modelForward;
     }
 
     function pump() {
@@ -326,6 +357,93 @@
         }
     }
 
+    /* ------------------------------------------------------------------ gait */
+
+    /* Walking and running need legs that move, not characters that slide.
+     *
+     * None of the 52 characters has a walk or run clip -- the library is dances,
+     * and the two or three "run"-shaped clips belong to individual characters. So
+     * the march is animated here instead, by turning the leg, arm and spine bones
+     * directly. Every character in the catalog is on a Mixamo skeleton, though the
+     * prefix differs (mixamorig:LeftUpLeg, mixamorig_LeftUpLeg, and one model with
+     * its own prefix), so the bones are found by the end of their name.
+     *
+     * The stride is driven by distance travelled rather than by time, so the feet
+     * keep pace with the ground instead of skating over it. */
+    const GAIT_BONES = [
+        { key: 'leftUpLeg', suffix: 'LeftUpLeg' }, { key: 'rightUpLeg', suffix: 'RightUpLeg' },
+        { key: 'leftLeg', suffix: 'LeftLeg' }, { key: 'rightLeg', suffix: 'RightLeg' },
+        { key: 'leftArm', suffix: 'LeftArm' }, { key: 'rightArm', suffix: 'RightArm' },
+        { key: 'leftForeArm', suffix: 'LeftForeArm' }, { key: 'rightForeArm', suffix: 'RightForeArm' },
+        { key: 'spine', suffix: 'Spine' }
+    ];
+
+    /* Find those bones and, for each, work out two things once: the pose it rests
+       in, and the axis it has to turn around to swing forwards and backwards.
+     *
+     * That axis is the character's own left-to-right line, but a bone's rotation
+     * is expressed in its parent's frame, so the axis is converted into that frame
+     * here. Doing it at load time means the running loop is just cheap arithmetic. */
+    function captureGait(root) {
+        const rig = {};
+        const lateral = new THREE.Vector3(1, 0, 0); // Across the character, in its own space.
+        const parentSpin = new THREE.Quaternion();
+        root.updateMatrixWorld(true);
+        root.traverse(part => {
+            if (!part.isBone) return;
+            for (const wanted of GAIT_BONES) {
+                if (rig[wanted.key] || !part.name.endsWith(wanted.suffix)) continue;
+                const axis = lateral.clone();
+                if (part.parent) {
+                    part.parent.getWorldQuaternion(parentSpin);
+                    axis.applyQuaternion(parentSpin.inverse()).normalize();
+                }
+                rig[wanted.key] = {
+                    bone: part,
+                    rest: part.quaternion.clone(),
+                    axis: axis,
+                    turn: new THREE.Quaternion(),
+                    pose: new THREE.Quaternion()
+                };
+            }
+        });
+        return rig;
+    }
+
+    function swing(joint, angle, weight) {
+        if (!joint) return;
+        joint.turn.setFromAxisAngle(joint.axis, angle);
+        joint.pose.copy(joint.rest).multiply(joint.turn);
+        // Blend from whatever the dance clip just set towards the marching pose.
+        joint.bone.quaternion.slerp(joint.pose, weight);
+    }
+
+    /* One frame of the march. phase runs 0..2*PI over a full left-right stride. */
+    function applyGait(dancer, weight) {
+        const rig = dancer.rig;
+        if (!rig) return;
+        const phase = dancer.phase;
+        const effort = Math.min(1, dancer.pace / CONFIG.chaseSpeed + 0.35);
+        const hip = CONFIG.hipSwing * effort;
+        const step = Math.sin(phase);
+
+        swing(rig.leftUpLeg, hip * step, weight);
+        swing(rig.rightUpLeg, -hip * step, weight);
+        // A knee folds as its leg comes through, and straightens as the foot lands.
+        swing(rig.leftLeg, -CONFIG.kneeBend * effort * Math.max(0, -Math.cos(phase)), weight);
+        swing(rig.rightLeg, -CONFIG.kneeBend * effort * Math.max(0, Math.cos(phase)), weight);
+        // Arms answer the opposite leg, the way people actually walk.
+        swing(rig.leftArm, -CONFIG.armSwing * effort * step, weight);
+        swing(rig.rightArm, CONFIG.armSwing * effort * step, weight);
+        swing(rig.leftForeArm, -CONFIG.elbowBend * effort, weight);
+        swing(rig.rightForeArm, -CONFIG.elbowBend * effort, weight);
+        swing(rig.spine, CONFIG.leanForward * effort, weight);
+
+        // The body rises on each footfall: twice per stride. Returned rather than
+        // applied, because the crowd and the app hold their models differently.
+        return CONFIG.bob * effort * weight * Math.abs(step);
+    }
+
     /* ---------------------------------------------------------------- guests */
 
     /* The app keeps its own seven editable model slots, and the opening scene
@@ -346,7 +464,13 @@
             const slot = guestSlots.shift();
             if (!slot) return; // Every place is taken; leave the model where it is.
             resizeGuest(model);
-            guests.push({ index: index, uid: model.uid, model: model, slot: slot });
+            guests.push({
+                index: index, uid: model.uid, model: model, slot: slot,
+                rig: captureGuestRig(model),
+                phase: Math.random() * Math.PI * 2,
+                pace: 0, marchWeight: 0,
+                groundY: model.settings.y || 0
+            });
         }
     }
 
@@ -366,7 +490,21 @@
         model.set_scale(wanted);
     }
 
-    function updateGuests(step) {
+    /* The same marching rig, for a model the app owns.
+     *
+     * Its bones are mid-dance when we adopt it, so there is no rest pose to read
+     * off them. three.js can put a skeleton back into its bind pose, which is
+     * exactly the reference the gait needs; the app's own animation pass re-poses
+     * the model later in the same frame, so nothing flickers. */
+    function captureGuestRig(model) {
+        let skinned = null;
+        model.mesh.traverse(part => { if (!skinned && part.isSkinnedMesh) skinned = part; });
+        if (!skinned || !skinned.skeleton) return null;
+        skinned.skeleton.pose();
+        return captureGait(model.mesh);
+    }
+
+    function updateGuests(step, chasing) {
         const truck = window.BaraatStage.truck;
         const active = window._G && _G.AINDEX;
         for (let i = guests.length - 1; i >= 0; i--) {
@@ -379,12 +517,25 @@
                 continue;
             }
             const settings = guest.model.settings;
-            const reach = CONFIG.walkSpeed * step;
+            const fromX = settings.x, fromZ = settings.z;
+            const reach = (chasing ? CONFIG.chaseSpeed : CONFIG.walkSpeed) * step;
             settings.x = approach(settings.x, truck.x + guest.slot.dx, reach);
             settings.z = approach(settings.z, guest.slot.dz, reach);
-            settings.ry = turnValue(settings.ry, aimAt(settings.x, settings.z), step);
-            guest.model.update_pos();
+            const facing = chasing ? travelFacing() : aimAt(settings.x, settings.z);
+            settings.ry = turnValue(settings.ry, facing, step);
             guest.model.update_rot();
+
+            const moved = Math.hypot(settings.x - fromX, settings.z - fromZ);
+            guest.pace = moved / step;
+            const wantMarch = chasing || guest.pace > 0.15 ? 1 : 0;
+            guest.marchWeight = approach(guest.marchWeight, wantMarch, step / CONFIG.blendTime);
+            if (guest.rig && guest.marchWeight > 0.001) {
+                guest.phase = (guest.phase + (moved / CONFIG.strideCycle) * Math.PI * 2) % (Math.PI * 2);
+                settings.y = guest.groundY + applyGait(guest, guest.marchWeight);
+            } else if (settings.y !== guest.groundY) {
+                settings.y = guest.groundY;
+            }
+            guest.model.update_pos();
         }
     }
 
@@ -415,19 +566,37 @@
     function update(delta) {
         if (!Number.isFinite(delta) || delta <= 0) return;
         const step = Math.min(delta, 0.1);
-        const truck = window.BaraatStage.truck;
-        const reach = CONFIG.walkSpeed * step;
+        const stage = window.BaraatStage;
+        const truck = stage.truck;
+        const chasing = stage.mode === stage.MODES.procession;
+        // Chasing the truck is a run; drifting back into place afterwards is not.
+        const reach = (chasing ? CONFIG.chaseSpeed : CONFIG.walkSpeed) * step;
 
         for (const dancer of dancers) {
-            const targetX = truck.x + dancer.slot.dx;
-            const targetZ = dancer.slot.dz;
-            dancer.holder.position.x = approach(dancer.holder.position.x, targetX, reach);
-            dancer.holder.position.z = approach(dancer.holder.position.z, targetZ, reach);
-            dancer.holder.rotation.y = turnValue(dancer.holder.rotation.y, wantedFacing(dancer), step);
+            const before = dancer.holder.position;
+            const fromX = before.x, fromZ = before.z;
+            before.x = approach(fromX, truck.x + dancer.slot.dx, reach);
+            before.z = approach(fromZ, dancer.slot.dz, reach);
+
+            const moved = Math.hypot(before.x - fromX, before.z - fromZ);
+            dancer.pace = moved / step;
+            dancer.holder.rotation.y = turnValue(dancer.holder.rotation.y, wantedFacing(dancer, chasing), step);
             if (dancer.mixer) dancer.mixer.update(step);
+
+            /* Marching takes over while the truck is rolling, and hands back to
+               the dance clip once it has stopped and everyone is back in place. */
+            const wantMarch = chasing || dancer.pace > 0.15 ? 1 : 0;
+            dancer.marchWeight = approach(dancer.marchWeight, wantMarch, step / CONFIG.blendTime);
+            if (dancer.marchWeight > 0.001) {
+                // One full stride per strideCycle of ground covered: no skating.
+                dancer.phase = (dancer.phase + (moved / CONFIG.strideCycle) * Math.PI * 2) % (Math.PI * 2);
+                dancer.root.position.y = dancer.groundY + applyGait(dancer, dancer.marchWeight);
+            } else if (dancer.root.position.y !== dancer.groundY) {
+                dancer.root.position.y = dancer.groundY;
+            }
         }
         adoptGuests();
-        updateGuests(step);
+        updateGuests(step, chasing);
     }
 
     /* ----------------------------------------------------------------- shape */
