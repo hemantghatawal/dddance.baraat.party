@@ -36,7 +36,7 @@
         elbowBend: 0.5,
         leanForward: 0.14,    // Radians of chase in the spine.
         bob: 0.07,            // Metres the body rises on each step.
-        stageOffset: 5.2,     // How far behind the truck the spotlight ring forms.
+        stageGap: 1.5,        // Room between the truck's tail and the soloist.
         stageRadius: 3.2,     // Radius of the innermost row of onlookers.
         stageRingGap: 1.15,   // Distance between rows of the U.
         stageArc: 2.18,       // Radians either side of the opening: about 250 degrees.
@@ -81,7 +81,6 @@
     let failed = [];
     let soloist = null;       // Whoever is dancing in the middle during spotlight.
     let stageOuterRadius = 0; // How wide the ring actually ended up.
-    let stageOffset = 0;      // How far back it has to sit to clear the truck.
     let stageLight = null;
     let guests = [];          // The app's own editor models, marching with us.
     let guestSlots = [];      // Places held open for them.
@@ -190,14 +189,41 @@
      * baraat looks like: a few people walking alongside the band, the rest of the
      * crowd packed in behind. Alternate rows are offset by half a step so nobody is
      * hidden directly behind someone else. */
+    /* The rectangle of road the truck occupies, plus a margin, in world units.
+       Both the formation and the every-frame safety check measure against this,
+       so there is one definition of "where the truck is" rather than two. */
+    function truckBox() {
+        const truck = window.BaraatStage.truck;
+        const shape = window.BaraatStage.TRUCK;
+        return {
+            x: truck.x, z: truck.z,
+            halfX: shape.length / 2 + shape.clearance,
+            halfZ: shape.halfWidth + shape.clearance
+        };
+    }
+
+    /* Step a dancer out of the truck if they have somehow ended up in it -- while
+       walking between formations, say, or because the truck drove onto them. They
+       leave by whichever side is nearest, which for a long vehicle almost always
+       means stepping sideways out of its path rather than being shoved along it. */
+    function pushClearOfTruck(position) {
+        const box = truckBox();
+        const alongX = position.x - box.x, alongZ = position.z - box.z;
+        const intoX = box.halfX - Math.abs(alongX);
+        const intoZ = box.halfZ - Math.abs(alongZ);
+        if (intoX <= 0 || intoZ <= 0) return false; // Already outside.
+        if (intoZ <= intoX) position.z = box.z + (alongZ < 0 ? -box.halfZ : box.halfZ);
+        else position.x = box.x + (alongX < 0 ? -box.halfX : box.halfX);
+        return true;
+    }
+
     function buildSlots(count) {
         const road = window.BaraatStage.ROAD;
         const usable = road.halfWidth - CONFIG.sideMargin;
         const columns = Math.max(3, Math.floor((usable * 2) / CONFIG.spacingZ) + 1);
         const random = randomizer(seedFrom('baraat-formation'));
         const places = [];
-        const truckHalfLength = window.BaraatStage.TRUCK.length / 2 + 0.35;
-        const truckHalfWidth = window.BaraatStage.TRUCK.halfWidth + 0.35;
+        const box = truckBox();
 
         for (let row = 0; places.length < count; row++) {
             const stagger = (row % 2) * CONFIG.spacingZ * 0.5;
@@ -205,10 +231,10 @@
             for (let column = 0; column < columns && places.length < count; column++) {
                 const dz = -usable + stagger + column * CONFIG.spacingZ;
                 if (dz > usable) continue;
-                // Never stand where the truck is.
-                const nearTruck = Math.abs(dx) < truckHalfLength &&
-                    Math.abs(dz - window.BaraatStage.truck.z) < truckHalfWidth;
-                if (nearTruck) continue;
+                // Never hand out a place inside the truck. The jitter below can
+                // move a place by up to half of CONFIG.jitter, so the margin the
+                // truck box already carries covers that too.
+                if (Math.abs(dx) < box.halfX && Math.abs(dz - box.z) < box.halfZ) continue;
                 places.push({
                     dx: dx + (random() - 0.5) * CONFIG.jitter,
                     dz: dz + (random() - 0.5) * CONFIG.jitter,
@@ -389,12 +415,18 @@
      * backs of the crowd. Rows are built from the inside out, and the outer rows
      * are allowed to stand on the verge, the way people watching a street
      * performance end up on the pavement. */
+    /* The soloist takes the road immediately behind the truck's tail, so the band
+       is right there playing for them. The truck stays in the middle of the road,
+       so the stage does too. */
     function stageCentre() {
         const truck = window.BaraatStage.truck;
-        return { x: truck.x - (stageOffset || CONFIG.stageOffset), z: 0.4 };
+        const shape = window.BaraatStage.TRUCK;
+        return { x: truck.x - (shape.length / 2 + shape.clearance + CONFIG.stageGap), z: truck.z };
     }
 
     function buildStageSlots(count) {
+        const centre = stageCentre();
+        const box = truckBox();
         const places = [];
         for (let ring = 0; places.length < count; ring++) {
             const radius = CONFIG.stageRadius + ring * CONFIG.stageRingGap;
@@ -403,8 +435,14 @@
             for (let seat = 0; seat < seats && places.length < count; seat++) {
                 // Angle 0 faces the opening; the arc sweeps away from it both ways.
                 const angle = Math.PI - CONFIG.stageArc + (seat + 0.5) * (CONFIG.stageArc * 2 / seats);
-                places.push({ angle: angle, radius: radius, ring: ring,
-                              dx: Math.sin(angle) * radius, dz: Math.cos(angle) * radius });
+                const dx = Math.sin(angle) * radius, dz = Math.cos(angle) * radius;
+                /* The truck is parked just off the closed end of the U, so the
+                   rings that reach past it lose those seats to it. Skipping them
+                   rather than moving the whole ring back is what keeps the
+                   spotlight right behind the band. */
+                if (Math.abs(centre.x + dx - box.x) < box.halfX &&
+                    Math.abs(centre.z + dz - box.z) < box.halfZ) continue;
+                places.push({ angle: angle, radius: radius, ring: ring, dx: dx, dz: dz });
             }
         }
         return places;
@@ -425,9 +463,6 @@
         const all = buildStageSlots(onlookers.length + guests.length);
         guests.forEach((guest, index) => { guest.stageSlot = all[onlookers.length + index] || null; });
         stageOuterRadius = all.reduce((widest, place) => Math.max(widest, place.radius), CONFIG.stageRadius);
-        // Hold the ring far enough back that nobody is asked to stand in the truck.
-        stageOffset = Math.max(CONFIG.stageOffset,
-            stageOuterRadius + window.BaraatStage.TRUCK.length / 2 + 0.5);
     }
 
     function chooseSoloist(step) {
@@ -633,6 +668,7 @@
             const centre = stageCentre();
             settings.x = approach(settings.x, seat ? centre.x + seat.dx : truck.x + guest.slot.dx, reach);
             settings.z = approach(settings.z, seat ? centre.z + seat.dz : guest.slot.dz, reach);
+            pushClearOfTruck(settings);
             const facing = chasing ? travelFacing()
                 : seat ? aimAt2(settings.x, settings.z, centre)
                 : aimAt(settings.x, settings.z);
@@ -719,6 +755,7 @@
             before.x = approach(fromX, target.x, reach);
             before.z = approach(fromZ, target.z, reach);
 
+            pushClearOfTruck(before);
             const moved = Math.hypot(before.x - fromX, before.z - fromZ);
             dancer.pace = moved / step;
             const facing = target.facing !== null ? target.facing
@@ -776,11 +813,20 @@
         const truck = stage.truck;
         if (!slots.length) return null;
         if (stage.mode === stage.MODES.spotlight) {
-            // The ring, plus a little room for the people standing in the back row.
+            /* The ring, room for the people standing in the back row, and the
+               truck parked off its closed end -- which is part of the picture now
+               that the spotlight sits right behind it. */
             const centre = stageCentre();
             const radius = (stageOuterRadius || CONFIG.stageRadius) + CONFIG.bodyRadius;
-            // The U is open towards the viewer, so it is shallower than it is wide.
-            return { centerX: centre.x, centerZ: centre.z, halfX: radius, halfZ: radius * 0.62 };
+            const back = centre.x - radius;
+            const front = Math.max(centre.x + radius, truck.x + stage.TRUCK.length / 2);
+            return {
+                centerX: (back + front) / 2,
+                centerZ: centre.z,
+                halfX: (front - back) / 2,
+                // The U is open towards the viewer, so it is shallower than it is wide.
+                halfZ: radius * 0.62
+            };
         }
         let minX = 0, maxX = 0, minZ = truck.z, maxZ = truck.z;
         for (const slot of slots) {
@@ -851,7 +897,6 @@
         }
         soloist = null;
         stageOuterRadius = 0;
-        stageOffset = 0;
         dancers = [];
         slots = [];
         guests = [];

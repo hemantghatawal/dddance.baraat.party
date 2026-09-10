@@ -138,10 +138,26 @@ for (let a = 0; a < places.length; a++) {
     }
     assert.ok(Math.abs(places[a].dz) <= stage.ROAD.halfWidth,
         'Dancers stay on the road rather than in the fields');
-    const insideTruck = Math.abs(places[a].dx) < stage.TRUCK.length / 2 &&
-        Math.abs(places[a].dz - stage.TRUCK.laneZ) < stage.TRUCK.halfWidth;
-    assert.ok(!insideTruck, 'Nobody is asked to stand inside the truck');
+    assert.ok(!insideTruck(places[a].dx + stage.truck.x, places[a].dz),
+        'Nobody is asked to stand inside the truck');
 }
+
+// The space the truck's body occupies. A character must never be found in it,
+// whatever the party is doing and whatever it is in the middle of doing.
+function insideTruck(x, z) {
+    return Math.abs(x - stage.truck.x) < stage.TRUCK.length / 2 &&
+        Math.abs(z - stage.truck.z) < stage.TRUCK.halfWidth;
+}
+
+function nobodyInsideTheTruck(when) {
+    for (const dancer of crowd.dancers) {
+        assert.ok(!insideTruck(dancer.holder.position.x, dancer.holder.position.z),
+            dancer.uid + ' is inside the truck ' + when);
+    }
+}
+
+assert.equal(stage.TRUCK.laneZ, 0, 'The truck drives down the middle of the road');
+nobodyInsideTheTruck('when the crowd first forms up');
 
 // --- 3. Different characters, different dances, different timing.
 const chosen = crowd.dancers.map(dancer => dancer.danceName);
@@ -187,6 +203,7 @@ for (let i = 0; i < 240; i++) {
     context.window.BaraatCar.update(1 / 60);
     crowd.update(1 / 60);
 }
+nobodyInsideTheTruck('during the chase');
 assert.ok(stage.truck.x > 2, 'The truck drove down the road');
 assert.ok(walker.holder.position.x > startX + 1.5, 'The crowd went after it');
 assert.ok(walker.marchWeight > 0.99, 'They are marching, not dancing');
@@ -211,6 +228,7 @@ assert.ok(Math.abs(turns - expectedTurns) < 1e-6, 'Stride is driven by distance 
 // --- 7. SPACE again: the truck stops and the dancing comes back.
 stage.setMode('dance');
 for (let i = 0; i < 900; i++) { context.window.BaraatCar.update(1 / 60); crowd.update(1 / 60); }
+nobodyInsideTheTruck('after the truck stops');
 assert.equal(stage.truck.speed, 0, 'The truck came to rest');
 for (const dancer of crowd.dancers) {
     assert.ok(dancer.marchWeight < 0.001, dancer.uid + ' is dancing again');
@@ -222,6 +240,7 @@ for (const dancer of crowd.dancers) {
 // --- 8. F: one soloist, everyone else in a ring that clears the truck.
 stage.setMode('spotlight');
 for (let i = 0; i < 900; i++) { context.window.BaraatCar.update(1 / 60); crowd.update(1 / 60); }
+nobodyInsideTheTruck('during the spotlight');
 const soloist = crowd.soloist;
 assert.ok(soloist, 'Somebody has the spotlight');
 const onlookers = crowd.dancers.filter(dancer => dancer !== soloist);
@@ -234,19 +253,38 @@ for (const dancer of onlookers) {
         'Onlookers keep time gently rather than dancing full out');
 }
 assert.ok(Math.abs(soloist.action.timeScale - soloist.clipRate) < 1e-9, 'The soloist dances full out');
-const truckClearance = Math.hypot(stage.truck.x - centre.x, stage.truck.z - centre.z);
-assert.ok(truckClearance > crowd.CONFIG.stageRadius, 'The stage is not set underneath the truck');
+const behindTail = stage.truck.x - stage.TRUCK.length / 2 - centre.x;
+assert.ok(behindTail > 0, 'The soloist is behind the truck, not in front of it');
+assert.ok(behindTail < crowd.CONFIG.stageGap + stage.TRUCK.clearance + 0.4,
+    'The soloist stands just behind the tail, with the band right there');
+assert.ok(!insideTruck(centre.x, centre.z), 'The stage is not set underneath the truck');
 
 // Pressing F again hands the spotlight on.
 const first = crowd.soloist;
 stage.toggleSpotlight();
 assert.notEqual(crowd.soloist, first, 'F again moves the spotlight to the next character');
 
-// --- 9. Teardown leaves nothing behind.
+// --- 9. Walking between formations never routes anyone through the truck.
+stage.setMode('dance');
+for (let i = 0; i < 900; i++) {
+    context.window.BaraatCar.update(1 / 60);
+    crowd.update(1 / 60);
+    nobodyInsideTheTruck('while walking back from the spotlight');
+}
+stage.setMode('procession');
+for (let i = 0; i < 600; i++) {
+    context.window.BaraatCar.update(1 / 60);
+    crowd.update(1 / 60);
+    nobodyInsideTheTruck('while breaking into the chase');
+}
+stage.setMode('dance');
+
+// --- 10. Teardown leaves nothing behind.
 crowd.clear();
 assert.equal(scene.children.length, 0, 'Changing scene removes the whole crowd');
 assert.equal(crowd.status().loaded, 0);
 
 console.log('PASS: all 52 characters present once, spacing, truck clearance, dance choice and timing\n' +
             '      variety, catalog order, broken-asset fallback, chase with real leg movement,\n' +
-            '      distance-driven stride, return to dancing, spotlight ring and cycling, cleanup.');
+            '      distance-driven stride, return to dancing, spotlight just behind the truck,\n' +
+            '      nobody inside the truck in any mode or between them, cleanup.');

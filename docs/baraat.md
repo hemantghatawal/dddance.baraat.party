@@ -132,7 +132,8 @@ kept because they are what makes a turning route possible later.
 Three things are worth knowing about the driving:
 
 - **Direction.** The model's forward is local +X, and the road runs along world X,
-  so travelling forwards needs no rotation at all.
+  so travelling forwards needs no rotation at all. It holds the middle of the
+  road, with the crowd to either side of it.
 - **Speed.** It eases in and out rather than snapping. The distance for a frame is
   worked out from the average of the speed at the start and end of that frame,
   with the moment it reaches full pace handled separately. That is what makes a
@@ -170,14 +171,31 @@ that keeps moving away.
 
 - **Baraat.** Rows start level with the cab and fill in behind it, staggered by
   half a step row to row so nobody is hidden directly behind someone else. The
-  first rows can only use the strip of road the truck is not standing on, which is
-  what a baraat actually looks like: a few people alongside the band, the rest
-  packed in behind.
+  truck drives down the middle of the road, so the front rows can only use the
+  lanes to either side of it — which is what a baraat actually looks like: a few
+  people walking alongside the band, the rest packed in behind.
 - **Spotlight.** A horseshoe opening towards the viewer, built from the inside
-  out, holding itself far enough back to clear the truck. Outer rows are allowed
-  onto the verge, the way people watching a street performance end up on the
-  pavement. Places are handed out by the angle a dancer is already standing at, so
-  people mostly stay on their own side instead of all crossing the middle.
+  out, centred on the road **immediately behind the truck's tail**, so the band is
+  right there playing for the soloist. Seats in the outer rings that would land on
+  the truck are dropped rather than the whole ring being pushed back — that is
+  what keeps the stage tucked in behind the band. Outer rows are allowed onto the
+  verge, the way people watching a street performance end up on the pavement.
+  Places are handed out by the angle a dancer is already standing at, so people
+  mostly stay on their own side instead of all crossing the middle.
+
+### Nobody stands in the truck
+
+There is one definition of the space the truck occupies — its length and width,
+plus a margin — and both halves of the problem measure against it. The formation
+never hands out a place inside that box, and every frame, every dancer (and every
+editor model) that has somehow ended up inside it steps out by whichever side is
+nearest. For a long vehicle that almost always means stepping sideways out of its
+path rather than being shoved along it.
+
+The second half matters because a place being safe is not the same as the walk to
+it being safe: coming back from the spotlight, or breaking into a chase, a dancer
+takes a straight line that could otherwise clip the truck's corner. The test
+checks every frame of both of those transitions.
 
 The pool of light is a flat additive disc, not a real `SpotLight`. Adding a light
 to a scene makes every material in it recompile its shaders, and there are 52
@@ -283,7 +301,13 @@ behind the person in front.
 While the procession is running, the camera and its orbit target slide by the same
 amount the crowd moved — which keeps the party framed while leaving whatever angle
 and zoom you chose untouched. The framing is recomputed on resize and whenever the
-mode changes, since a ring is a very different shape from a marching column.
+mode changes, since a ring is a very different shape from a marching column, and
+the spotlight framing includes the truck now that the stage sits right behind it.
+
+One guard worth knowing about: a camera whose canvas has not been sized yet has an
+aspect of zero or NaN, and fitting to that gives a NaN position that never
+recovers — every later comparison against NaN is false, so the scene would stay
+blank forever. The fit waits for a real viewport and retries until it gets one.
 
 ## 13. Checking it
 
@@ -301,10 +325,11 @@ bad frame deltas, teardown and late loads.
 
 The crowd test runs against the real `ajax/models.json` with stand-in models, and
 covers the cast being exactly the catalog with nobody duplicated or omitted,
-spacing, truck clearance, dance choice and timing variety, the catalog shuffle,
-the broken-asset fallback, the chase moving actual leg bones, the stride being
-distance-driven, the return to dancing, the spotlight ring and cycling, and
-teardown.
+spacing, dance choice and timing variety, the catalog shuffle, the broken-asset
+fallback, the chase moving actual leg bones, the stride being distance-driven,
+the return to dancing, the spotlight sitting just behind the truck and cycling
+soloists, nobody ever being inside the truck in any mode or while moving between
+them, and teardown.
 
 Then open <http://localhost:8000>, press ENTER, and check the whole cycle by hand:
 dancing, SPACE, SPACE again, F, F again, ESC — plus the existing controls, the

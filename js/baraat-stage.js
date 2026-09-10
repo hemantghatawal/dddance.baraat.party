@@ -27,9 +27,10 @@
        formation off the truck, and the truck scales its model to match, so both
        agree without either having to wait for the other to load. */
     const TRUCK = Object.freeze({
-        length: 5.4,     // Scene units nose to tail: a band truck beside 2-unit people.
+        length: 5.4,      // Scene units nose to tail: a band truck beside 2-unit people.
         halfWidth: 1.35,
-        laneZ: -1.9      // Its lane: the far half of the road.
+        laneZ: 0,         // Down the middle of the road, crowd to either side.
+        clearance: 0.45   // Extra room around it that nobody may stand in.
     });
 
     // The truck writes here every frame. The road and the crowd only read it.

@@ -39,6 +39,11 @@
     function fitCamera() {
         if (!framing) return;
         const { camera, controls } = framing;
+        /* A camera whose canvas has not been sized yet has an aspect of zero or
+           NaN. Fitting to that produces a nonsense distance -- and a NaN position
+           never recovers, because every later comparison against it is false, so
+           the scene stays blank forever. Wait for a real viewport instead. */
+        if (!(camera.aspect > 0) || !Number.isFinite(camera.aspect)) return;
         const bounds = partyBounds();
         /* The party is a long, shallow rectangle, not a ball, so fitting a sphere
            around it would push the camera much further back than it needs to be
@@ -63,15 +68,18 @@
         controls.target.copy(target);
         camera.lookAt(target);
         framing.aspect = camera.aspect;
+        framing.fitted = true;
         followX = bounds.centerX;
     }
 
     /* Slide the camera and its orbit target by the same amount the party moved.
        Doing both keeps whatever angle and zoom the viewer chose. */
     function followParty() {
-        if (!framing || followX === null) return;
+        if (!framing) return;
         const { camera, controls } = framing;
-        if (Math.abs(camera.aspect - framing.aspect) > 0.001) { fitCamera(); return; }
+        // Retry until the fit has actually happened -- the first attempt is
+        // skipped when the canvas has no size yet -- and again on every resize.
+        if (!framing.fitted || Math.abs(camera.aspect - framing.aspect) > 0.001) { fitCamera(); return; }
         const centerX = partyBounds().centerX;
         const shift = centerX - followX;
         if (Math.abs(shift) < 0.0001) return;
@@ -103,7 +111,8 @@
             // Keep the viewing angle chosen in vars_and_settings.json; only the
             // distance is recomputed to suit the screen and the size of the crowd.
             direction: start.lengthSq() > 0 ? start.normalize() : new THREE.Vector3(0, 0.36, 1).normalize(),
-            aspect: camera.aspect
+            aspect: camera.aspect,
+            fitted: false
         };
         fitCamera();
     }
