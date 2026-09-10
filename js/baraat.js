@@ -115,5 +115,9 @@
         followX = null;
     }
 
+    // The spotlight ring is a very different shape from the marching column, so
+    // the camera re-fits whenever the party changes what it is doing.
+    window.BaraatStage.onChange(() => fitCamera());
+
     window.Baraat = Object.freeze({ start, update, clear, frameCamera, fitCamera });
 }());

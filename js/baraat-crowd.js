@@ -36,6 +36,12 @@
         elbowBend: 0.5,
         leanForward: 0.14,    // Radians of chase in the spine.
         bob: 0.07,            // Metres the body rises on each step.
+        stageOffset: 5.2,     // How far behind the truck the spotlight ring forms.
+        stageRadius: 3.2,     // Radius of the innermost row of onlookers.
+        stageRingGap: 1.15,   // Distance between rows of the U.
+        stageArc: 2.18,       // Radians either side of the opening: about 250 degrees.
+        stageSpacing: 1.3,    // Room between onlookers along a row.
+        onlookerPace: 0.3,    // Onlookers keep time gently instead of dancing full out.
         facingJitter: 0.4,    // Radians of "not everyone stands perfectly square".
         modelForward: 0       // Extra yaw if the character models face away from +Z.
     });
@@ -72,6 +78,10 @@
     let loadedCount = 0;
     let castSize = 0;
     let failed = [];
+    let soloist = null;       // Whoever is dancing in the middle during spotlight.
+    let stageOuterRadius = 0; // How wide the ring actually ended up.
+    let stageOffset = 0;      // How far back it has to sit to clear the truck.
+    let stageLight = null;
     let guests = [];          // The app's own editor models, marching with us.
     let guestSlots = [];      // Places held open for them.
     let releasedGuests = new Set();
@@ -290,6 +300,8 @@
             mixer: mixer,
             action: action,
             slot: slot,
+            stageSlot: null,
+            clipRate: action ? action.timeScale : 1,
             scale: scale,
             groundY: groundY,
             rig: rig,
@@ -332,6 +344,9 @@
                 try {
                     addDancer(job.model, dance, job.slot, gltf);
                     loadedCount++;
+                    // Someone arriving mid-spotlight still needs a place in the ring.
+                    const stage = window.BaraatStage;
+                    if (stage.mode === stage.MODES.spotlight) formStage();
                 } catch (error) {
                     console.error('Baraat crowd: could not place ' + job.model.uid, error);
                 }
@@ -355,6 +370,90 @@
                 pump();
             });
         }
+    }
+
+    /* ------------------------------------------------------------- spotlight */
+
+    /* One dancer takes the middle; everyone else forms a U around them.
+     *
+     * The U opens towards the viewer so the soloist is never hidden behind the
+     * backs of the crowd. Rows are built from the inside out, and the outer rows
+     * are allowed to stand on the verge, the way people watching a street
+     * performance end up on the pavement. */
+    function stageCentre() {
+        const truck = window.BaraatStage.truck;
+        return { x: truck.x - (stageOffset || CONFIG.stageOffset), z: 0.4 };
+    }
+
+    function buildStageSlots(count) {
+        const places = [];
+        for (let ring = 0; places.length < count; ring++) {
+            const radius = CONFIG.stageRadius + ring * CONFIG.stageRingGap;
+            // Fit as many as will stand comfortably along this row's arc.
+            const seats = Math.max(4, Math.floor((CONFIG.stageArc * 2 * radius) / CONFIG.stageSpacing));
+            for (let seat = 0; seat < seats && places.length < count; seat++) {
+                // Angle 0 faces the opening; the arc sweeps away from it both ways.
+                const angle = Math.PI - CONFIG.stageArc + (seat + 0.5) * (CONFIG.stageArc * 2 / seats);
+                places.push({ angle: angle, radius: radius, ring: ring,
+                              dx: Math.sin(angle) * radius, dz: Math.cos(angle) * radius });
+            }
+        }
+        return places;
+    }
+
+    /* Hand out places so that people mostly stay on the side of the crowd they are
+       already standing on, instead of everyone crossing through the middle. */
+    function formStage() {
+        const centre = stageCentre();
+        const onlookers = dancers.filter(dancer => dancer !== soloist);
+        const places = buildStageSlots(onlookers.length);
+        const byAngle = value => (value % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        onlookers.sort((a, b) => byAngle(Math.atan2(a.holder.position.x - centre.x, a.holder.position.z - centre.z))
+                               - byAngle(Math.atan2(b.holder.position.x - centre.x, b.holder.position.z - centre.z)));
+        places.sort((a, b) => byAngle(a.angle) - byAngle(b.angle) || a.ring - b.ring);
+        onlookers.forEach((dancer, index) => { dancer.stageSlot = places[index]; });
+        // The editor models stand on the outside of the ring.
+        const all = buildStageSlots(onlookers.length + guests.length);
+        guests.forEach((guest, index) => { guest.stageSlot = all[onlookers.length + index] || null; });
+        stageOuterRadius = all.reduce((widest, place) => Math.max(widest, place.radius), CONFIG.stageRadius);
+        // Hold the ring far enough back that nobody is asked to stand in the truck.
+        stageOffset = Math.max(CONFIG.stageOffset,
+            stageOuterRadius + window.BaraatStage.TRUCK.length / 2 + 0.5);
+    }
+
+    function chooseSoloist(step) {
+        if (!dancers.length) { soloist = null; return; }
+        const index = soloist ? dancers.indexOf(soloist) : -1;
+        soloist = dancers[(index + (step || 1) + dancers.length * 2) % dancers.length];
+    }
+
+    /* A pool of light on the road, so the middle of the U reads as a stage.
+       It is a flat disc rather than a real spot light: adding a light to the
+       scene would make every material in it recompile, and there are 52
+       characters standing in it. */
+    function makeStageLight() {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const glow = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size / 2);
+        glow.addColorStop(0, 'rgba(255,244,214,0.85)');
+        glow.addColorStop(0.55, 'rgba(255,232,170,0.35)');
+        glow.addColorStop(1, 'rgba(255,225,150,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+        const disc = new THREE.Mesh(
+            new THREE.PlaneBufferGeometry(CONFIG.stageRadius * 2.1, CONFIG.stageRadius * 2.1),
+            new THREE.MeshBasicMaterial({
+                map: new THREE.CanvasTexture(canvas), transparent: true,
+                blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0
+            })
+        );
+        disc.name = 'baraat-stage-light';
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.y = window.BaraatStage.ROAD.surfaceY + 0.004;
+        disc.renderOrder = 1;
+        return disc;
     }
 
     /* ------------------------------------------------------------------ gait */
@@ -504,7 +603,7 @@
         return captureGait(model.mesh);
     }
 
-    function updateGuests(step, chasing) {
+    function updateGuests(step, chasing, spotlight) {
         const truck = window.BaraatStage.truck;
         const active = window._G && _G.AINDEX;
         for (let i = guests.length - 1; i >= 0; i--) {
@@ -519,9 +618,15 @@
             const settings = guest.model.settings;
             const fromX = settings.x, fromZ = settings.z;
             const reach = (chasing ? CONFIG.chaseSpeed : CONFIG.walkSpeed) * step;
-            settings.x = approach(settings.x, truck.x + guest.slot.dx, reach);
-            settings.z = approach(settings.z, guest.slot.dz, reach);
-            const facing = chasing ? travelFacing() : aimAt(settings.x, settings.z);
+            // During a spotlight the editor models join the outside of the ring,
+            // where they are easy to pick out and pick up.
+            const seat = spotlight && guest.stageSlot ? guest.stageSlot : null;
+            const centre = stageCentre();
+            settings.x = approach(settings.x, seat ? centre.x + seat.dx : truck.x + guest.slot.dx, reach);
+            settings.z = approach(settings.z, seat ? centre.z + seat.dz : guest.slot.dz, reach);
+            const facing = chasing ? travelFacing()
+                : seat ? aimAt2(settings.x, settings.z, centre)
+                : aimAt(settings.x, settings.z);
             settings.ry = turnValue(settings.ry, facing, step);
             guest.model.update_rot();
 
@@ -555,6 +660,13 @@
         return Math.atan2(dx, dz) + CONFIG.modelForward;
     }
 
+    // The same idea as aimAt, but towards any point rather than the truck.
+    function aimAt2(x, z, point) {
+        const dx = point.x - x, dz = point.z - z;
+        if (Math.abs(dx) + Math.abs(dz) < 0.001) return 0;
+        return Math.atan2(dx, dz) + CONFIG.modelForward;
+    }
+
     function turnValue(current, wanted, step) {
         let difference = wanted - current;
         while (difference > Math.PI) difference -= Math.PI * 2;
@@ -563,24 +675,53 @@
         return current + (Math.abs(difference) <= maxTurn ? difference : Math.sign(difference) * maxTurn);
     }
 
+    /* Where this dancer should be standing, and which way they should be looking.
+       Everything else in the update loop is the same whatever the party is doing. */
+    function targetFor(dancer, mode) {
+        const stage = window.BaraatStage;
+        const truck = stage.truck;
+        if (mode === stage.MODES.spotlight) {
+            const centre = stageCentre();
+            if (dancer === soloist) {
+                // Turn towards the open side of the U, so the audience -- and the
+                // viewer -- are looking at the front of them.
+                return { x: centre.x, z: centre.z, facing: CONFIG.modelForward };
+            }
+            const seat = dancer.stageSlot;
+            if (seat) return { x: centre.x + seat.dx, z: centre.z + seat.dz, facing: null };
+        }
+        return { x: truck.x + dancer.slot.dx, z: dancer.slot.dz, facing: null };
+    }
+
     function update(delta) {
         if (!Number.isFinite(delta) || delta <= 0) return;
         const step = Math.min(delta, 0.1);
         const stage = window.BaraatStage;
-        const truck = stage.truck;
-        const chasing = stage.mode === stage.MODES.procession;
+        const mode = stage.mode;
+        const chasing = mode === stage.MODES.procession;
+        const spotlight = mode === stage.MODES.spotlight;
         // Chasing the truck is a run; drifting back into place afterwards is not.
         const reach = (chasing ? CONFIG.chaseSpeed : CONFIG.walkSpeed) * step;
 
         for (const dancer of dancers) {
+            const target = targetFor(dancer, mode);
             const before = dancer.holder.position;
             const fromX = before.x, fromZ = before.z;
-            before.x = approach(fromX, truck.x + dancer.slot.dx, reach);
-            before.z = approach(fromZ, dancer.slot.dz, reach);
+            before.x = approach(fromX, target.x, reach);
+            before.z = approach(fromZ, target.z, reach);
 
             const moved = Math.hypot(before.x - fromX, before.z - fromZ);
             dancer.pace = moved / step;
-            dancer.holder.rotation.y = turnValue(dancer.holder.rotation.y, wantedFacing(dancer, chasing), step);
+            const facing = target.facing !== null ? target.facing
+                : (spotlight ? aimAt2(before.x, before.z, stageCentre()) + dancer.facingJitter * 0.4
+                             : wantedFacing(dancer, chasing));
+            dancer.holder.rotation.y = turnValue(dancer.holder.rotation.y, facing, step);
+
+            // Onlookers keep time gently; the soloist and the baraat dance full out.
+            if (dancer.action) {
+                const wanted = spotlight && dancer !== soloist ? CONFIG.onlookerPace : 1;
+                dancer.action.timeScale = dancer.clipRate * wanted;
+            }
             if (dancer.mixer) dancer.mixer.update(step);
 
             /* Marching takes over while the truck is rolling, and hands back to
@@ -596,15 +737,42 @@
             }
         }
         adoptGuests();
-        updateGuests(step, chasing);
+        updateGuests(step, chasing, spotlight);
+        updateStageLight(step, spotlight);
+    }
+
+    function updateStageLight(step, spotlight) {
+        if (!stageLight) return;
+        const centre = stageCentre();
+        stageLight.position.x = centre.x;
+        stageLight.position.z = centre.z;
+        const material = stageLight.material;
+        material.opacity = approach(material.opacity, spotlight ? 1 : 0, step / 0.45);
+        stageLight.visible = material.opacity > 0.002;
+    }
+
+    /* The stage reacts to whatever the viewer just pressed. */
+    function onModeChange(mode, detail) {
+        const stage = window.BaraatStage;
+        if (mode !== stage.MODES.spotlight) return;
+        chooseSoloist(detail && detail.cycleSoloist ? 1 : 0);
+        formStage();
     }
 
     /* ----------------------------------------------------------------- shape */
 
     // Used by the camera to decide how far back it has to sit.
     function bounds() {
-        const truck = window.BaraatStage.truck;
+        const stage = window.BaraatStage;
+        const truck = stage.truck;
         if (!slots.length) return null;
+        if (stage.mode === stage.MODES.spotlight) {
+            // The ring, plus a little room for the people standing in the back row.
+            const centre = stageCentre();
+            const radius = (stageOuterRadius || CONFIG.stageRadius) + 1;
+            // The U is open towards the viewer, so it is shallower than it is wide.
+            return { centerX: centre.x, centerZ: centre.z, halfX: radius, halfZ: radius * 0.62 };
+        }
         let minX = 0, maxX = 0, minZ = truck.z, maxZ = truck.z;
         for (const slot of slots) {
             minX = Math.min(minX, slot.dx); maxX = Math.max(maxX, slot.dx);
@@ -625,7 +793,8 @@
             loaded: loadedCount,
             pending: queue.length + inFlight,
             failed: failed.slice(),
-            guests: guests.map(guest => guest.uid)
+            guests: guests.map(guest => guest.uid),
+            soloist: soloist ? soloist.uid : null
         };
     }
 
@@ -644,6 +813,9 @@
         guestSlots = slots.slice(0, taken.size);
         const crowdSlots = slots.slice(taken.size);
 
+        stageLight = makeStageLight();
+        scene.add(stageLight);
+
         queue = cast.map((model, index) => ({
             model: model,
             candidates: rankedDances(model, randomizer(seedFrom(model.uid + ':dance'))),
@@ -660,6 +832,16 @@
             dancer.holder.parent && dancer.holder.parent.remove(dancer.holder);
             disposeRoot(dancer.holder);
         }
+        if (stageLight) {
+            stageLight.parent && stageLight.parent.remove(stageLight);
+            stageLight.material.map && stageLight.material.map.dispose();
+            stageLight.material.dispose();
+            stageLight.geometry.dispose();
+            stageLight = null;
+        }
+        soloist = null;
+        stageOuterRadius = 0;
+        stageOffset = 0;
         dancers = [];
         slots = [];
         guests = [];
@@ -673,6 +855,10 @@
         scene = null;
     }
 
+    // Registered once, not per scene, so restarting a scene cannot pile up listeners.
+    window.BaraatStage.onChange(onModeChange);
+
     window.BaraatCrowd = Object.freeze({ start, update, clear, bounds, status, CONFIG,
-        get dancers() { return dancers; } });
+        get dancers() { return dancers; },
+        get soloist() { return soloist; } });
 }());
