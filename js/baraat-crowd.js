@@ -42,6 +42,7 @@
         stageArc: 2.18,       // Radians either side of the opening: about 250 degrees.
         stageSpacing: 1.3,    // Room between onlookers along a row.
         onlookerPace: 0.3,    // Onlookers keep time gently instead of dancing full out.
+        bodyRadius: 0.95,     // A place holds a person, and people are wider than a point.
         facingJitter: 0.4,    // Radians of "not everyone stands perfectly square".
         modelForward: 0       // Extra yaw if the character models face away from +Z.
     });
@@ -777,7 +778,7 @@
         if (stage.mode === stage.MODES.spotlight) {
             // The ring, plus a little room for the people standing in the back row.
             const centre = stageCentre();
-            const radius = (stageOuterRadius || CONFIG.stageRadius) + 1;
+            const radius = (stageOuterRadius || CONFIG.stageRadius) + CONFIG.bodyRadius;
             // The U is open towards the viewer, so it is shallower than it is wide.
             return { centerX: centre.x, centerZ: centre.z, halfX: radius, halfZ: radius * 0.62 };
         }
@@ -786,12 +787,13 @@
             minX = Math.min(minX, slot.dx); maxX = Math.max(maxX, slot.dx);
             minZ = Math.min(minZ, slot.dz); maxZ = Math.max(maxZ, slot.dz);
         }
-        maxX += 1.6; // The truck's nose sticks out ahead of the first row.
+        maxX += stage.TRUCK.length / 2; // The truck's nose sticks out ahead of the first row.
+        // These are standing places, and a place holds a whole person.
         return {
             centerX: truck.x + (minX + maxX) / 2,
             centerZ: (minZ + maxZ) / 2,
-            halfX: (maxX - minX) / 2,
-            halfZ: (maxZ - minZ) / 2
+            halfX: (maxX - minX) / 2 + CONFIG.bodyRadius,
+            halfZ: (maxZ - minZ) / 2 + CONFIG.bodyRadius
         };
     }
 
