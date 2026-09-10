@@ -97,7 +97,7 @@
         },
         {
             "mesh" : 5,
-            "name" : "dddancescreen",
+            "name" : "baraatscreen",
             "rotation" : [
                 0.7071068286895752,
                 0,
@@ -202,7 +202,7 @@
         },
         {
             "doubleSided" : true,
-            "name" : "M_dddancescreen",
+            "name" : "M_baraatscreen",
             "pbrMetallicRoughness" : {
                 "baseColorTexture" : {
                     "index" : 5,

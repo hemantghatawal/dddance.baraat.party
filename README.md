@@ -1,7 +1,3 @@
-# AwesomeSite-dddance.party
-
-> collected in [AwesomeSites](https://github.com/ezshine/AwesomeSites)
-
 ## Baraat
 
 The opening scene is a baraat: every dancing character in the catalog celebrating
