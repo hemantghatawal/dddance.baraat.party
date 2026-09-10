@@ -40,12 +40,16 @@
         stageRadius: 3.2,     // Radius of the innermost row of onlookers.
         stageRingGap: 1.02,   // Distance between rows of the U.
         stageTurn: 1.57,      // Radians the whole U is turned anti-clockwise from above.
-        /* How far the horseshoe reaches round from the thick of the crowd. It
-           reaches further across the road than back towards the viewer, so the
-           near arm never closes across the soloist -- the same reason the U used
-           to open towards the viewer before it was turned. */
-        stageArcFar: 1.75,    // About 100 degrees, across the road.
-        stageArcNear: 0.95,   // About 54 degrees, back towards the viewer.
+        /* How far the horseshoe reaches round from the thick of the crowd.
+         *
+         * Seen from the SOLO camera -- the one that stands in front of the soloist
+         * -- "far" is the left of the screen and "near" is the right, so the ring
+         * now leans slightly to the right and the soloist has company on both
+         * sides. It is deliberately not a full circle: the arms stay open enough
+         * that neither the SOLO camera nor the free one is looking at a wall of
+         * backs. */
+        stageArcFar: 1.28,    // About 73 degrees, across the road.
+        stageArcNear: 1.5,    // About 86 degrees, back towards the viewer.
         stageSpacing: 1.18,   // Room between onlookers along a row.
         onlookerPace: 0.3,    // Onlookers keep time gently instead of dancing full out.
         bodyRadius: 0.95,     // A place holds a person, and people are wider than a point.

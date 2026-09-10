@@ -96,6 +96,16 @@ The bone name prefix is not the same across the catalog — `mixamorig:LeftUpLeg
 always matched by the **end** of their name. That one detail is what makes the
 crowd, the sizing and the gait work for all 52 characters instead of most of them.
 
+## 4b. A note on the sky
+
+The opening scene uses `scene_skybox01`, which is the only background the trimmed
+UI still offers. Be aware that of the four skybox folders under `img/skyboxes/`,
+**only `skybox_space3` actually contains the six cube faces** — `skybox_space1`,
+`skybox_space2` and `skybox_sky1` hold nothing but a thumbnail, and render as a
+black sky. So `scene_skybox01` points at `skybox_space3`; there is a note in
+`ajax/vars_and_settings.json` saying so. Drop `right/left/top/bottom/front/back.png`
+into `img/skyboxes/skybox_space1/` and it can point back at its own set.
+
 ## 5. The street
 
 `js/baraat-road.js` paints one tile of asphalt into a `<canvas>` — speckle, two
@@ -183,12 +193,13 @@ that keeps moving away.
   backdrop. Seats that would land on the truck are dropped rather than the whole
   ring being pushed away — that is what keeps the stage tucked in behind the band.
 
-  The horseshoe reaches about 100° round from the thick of the crowd in one
-  direction and only about 54° in the other, so the near arm never closes across
-  the soloist. That asymmetry is doing the same job the opening used to do before
-  the turn: keeping a clear line from the viewer to the dance. It does mean the
-  crowd's middle sits a little off the soloist's eyeline rather than dead ahead —
-  what the test checks is that every onlooker is in front of them, not behind.
+  The horseshoe reaches about 73° round from the thick of the crowd one way and
+  about 86° the other, which leans it slightly towards the right of the SOLO
+  camera's frame and leaves the soloist with company on both sides. It is
+  deliberately not a full circle: the arms stay open enough that neither the SOLO
+  camera nor the free one ends up looking at a wall of backs. The crowd's middle
+  therefore sits a little off the soloist's eyeline rather than dead ahead — what
+  the test checks is that every onlooker is in front of them, not behind.
 
   Outer rows are allowed onto the verge, the way people watching a street
   performance end up on the pavement. Places are handed out by the angle a dancer
@@ -340,9 +351,11 @@ back than it needs to be and leave everyone tiny. Each screen axis is fitted
 separately and the larger of the two distances wins.
 
 The viewing angle comes from `camera_start` in `ajax/vars_and_settings.json`; only
-the distance is recomputed. On a tall, narrow screen the camera also looks down
-into the party more steeply, because seen edge-on from a phone everyone hides
-behind the person in front.
+the distance is recomputed, so those numbers are really just an angle. It is set
+to look from behind the crowd and a little above — the same direction as the BACK
+camera but not as high — so the scene opens on the procession heading away up the
+road. On a tall, narrow screen the camera looks down more steeply still, because
+a crowd seen at a shallow angle is a crowd hiding behind itself.
 
 While the procession is running, the camera and its orbit target slide by the same
 amount the crowd moved -- which keeps the party framed while leaving whatever

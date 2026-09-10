@@ -8,7 +8,7 @@
     ],
     "DEFAULT_SCENE":
     {
-        "scene_uid": "scene_skybox03",
+        "scene_uid": "scene_skybox01",
         "song_uid": "genius_of_love",
         "models":
         [
@@ -79,11 +79,11 @@
         ],
         "camera_start":
         {
-            "x": 0,
-            "y": 4.2,
-            "z": 10.5,
+            "x": -14,
+            "y": 6.2,
+            "z": 0,
             "tx": 0,
-            "ty": 0.8,
+            "ty": 0.9,
             "tz": 0
         }
     },
@@ -329,7 +329,8 @@
             "name": "Skybox01",
             "uid": "scene_skybox01",
             "bg_solid": null,
-            "bg_skybox": "skybox_space1",
+            "_comment": "skybox_space1/2 and skybox_sky1 hold only a thumbnail in this repo; the six cube faces were never here, so they render as a black sky. skybox_space3 is the one complete set, and SKY 01 is the only sky the UI still offers, so it uses that. Put right/left/top/bottom/front/back.png into img/skyboxes/skybox_space1/ and change this back to use them.",
+            "bg_skybox": "skybox_space3",
             "bg_grad": null,
             "grid": "0xcccccc"
         },
