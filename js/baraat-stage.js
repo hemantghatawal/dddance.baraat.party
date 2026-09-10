@@ -62,7 +62,9 @@
     }
 
     function toggleSpotlight() {
-        // Pressing the key again while already in spotlight moves to the next soloist.
+        // Pressing the key again while already in the spotlight is not a mode
+        // change, but it still needs to be announced: it is how the crowd is told
+        // to send somebody else out to dance.
         if (mode === MODES.spotlight) announce({ cycleSoloist: true });
         else setMode(MODES.spotlight);
     }

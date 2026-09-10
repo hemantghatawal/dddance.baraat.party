@@ -165,10 +165,11 @@ Three things are worth knowing about the driving:
 | `procession` | SPACE | The truck drives off. Everyone stops dancing and marches after it. |
 | `spotlight` | F | One soloist dances in a pool of light inside a U of onlookers. |
 
-SPACE toggles the procession, F enters the spotlight and then hands it to the next
-character, C cycles the camera (section 12), and ESC returns to dancing. Keystrokes aimed at the passcode box or any
-other input are ignored. On a phone there is no keyboard, so the same two actions
-are buttons in the corner.
+SPACE toggles the procession, F calls somebody out to dance in the spotlight and
+each further press calls somebody else, C cycles the camera (section 12), and ESC
+returns to dancing. Keystrokes aimed at the passcode box or any other input are
+ignored. On a phone there is no keyboard, so the procession and the spotlight are
+buttons in the corner and the cameras are buttons down the side.
 
 The music is the app's own and is not touched by any of this: stopping the truck
 stops the truck, not the song.
@@ -200,6 +201,17 @@ that keeps moving away.
   camera nor the free one ends up looking at a wall of backs. The crowd's middle
   therefore sits a little off the soloist's eyeline rather than dead ahead — what
   the test checks is that every onlooker is in front of them, not behind.
+
+  **Who gets the spotlight** is drawn at random rather than taken in catalog
+  order, but out of a bag: everybody gets a turn before anybody gets a second one,
+  and nobody follows themselves when the bag is refilled. A character who was
+  still loading when the round started simply joins the bag, because it is worked
+  out from whoever is on the street at the time rather than fixed in advance.
+
+  This is the one place the scene uses real randomness. Everything else — who
+  dances what, where they stand, how their timing varies — is drawn from a seed so
+  the party is the same on every page load; the point here is that it is different
+  every time.
 
   Outer rows are allowed onto the verge, the way people watching a street
   performance end up on the pavement. Places are handed out by the angle a dancer
@@ -405,8 +417,8 @@ The crowd test runs against the real `ajax/models.json` with stand-in models, an
 covers the cast being exactly the catalog with nobody duplicated or omitted,
 spacing, dance choice and timing variety, the catalog shuffle, the broken-asset
 fallback, the chase moving actual leg bones, the stride being distance-driven,
-the return to dancing, the spotlight sitting just behind the truck and cycling
-soloists, nobody ever being inside the truck in any mode or while moving between
+the return to dancing, the spotlight sitting just behind the truck, the shuffled
+spotlight order giving everybody exactly one turn a round, nobody ever being inside the truck in any mode or while moving between
 them, and teardown.
 
 Then open <http://localhost:8000>, press ENTER, and check the whole cycle by hand:

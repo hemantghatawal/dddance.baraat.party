@@ -310,10 +310,44 @@ assert.ok(behindTail < crowd.CONFIG.stageGap + stage.TRUCK.clearance + 0.4,
     'The soloist stands just behind the tail, with the band right there');
 assert.ok(!insideTruck(centre.x, centre.z), 'The stage is not set underneath the truck');
 
-// Pressing F again hands the spotlight on.
+// --- Pressing F again hands the spotlight on, and does it in a shuffled order.
 const first = crowd.soloist;
 stage.toggleSpotlight();
-assert.notEqual(crowd.soloist, first, 'F again moves the spotlight to the next character');
+assert.notEqual(crowd.soloist, first, 'F again sends somebody else out to dance');
+
+/* Everybody gets a turn before anybody gets a second one, and nobody follows
+   themselves. The order within a round is random, so what is checked is the
+   property, not a sequence. */
+/* A scene that has never had a spotlight starts with an empty bag, so its first
+   run of draws is exactly one round -- which is the only way to observe a round
+   boundary from outside. */
+function spotlightRun(where, draws) {
+    const itsStage = where.window.BaraatStage;
+    const itsCrowd = where.window.BaraatCrowd;
+    itsStage.setMode('spotlight');
+    const order = [itsCrowd.soloist.uid];
+    for (let i = 1; i < draws; i++) {
+        const previous = itsCrowd.soloist;
+        itsStage.toggleSpotlight();
+        assert.notEqual(itsCrowd.soloist, previous, 'Nobody follows themselves');
+        order.push(itsCrowd.soloist.uid);
+    }
+    return order;
+}
+
+const fresh = makeContext();
+fresh.window.BaraatCrowd.start(new THREE.Scene());
+fresh.settleLoads();
+const size = fresh.window.BaraatCrowd.dancers.length;
+const firstRound = spotlightRun(fresh, size);
+assert.equal(new Set(firstRound).size, size, 'A round gives everybody exactly one turn');
+
+// Two scenes should not hand out the same order: this is drawn, not fixed.
+const other = makeContext();
+other.window.BaraatCrowd.start(new THREE.Scene());
+other.settleLoads();
+assert.notEqual(spotlightRun(other, 12).join(','), firstRound.slice(0, 12).join(','),
+    'The spotlight order is drawn fresh each time, not a fixed running order');
 
 // --- 9. Walking between formations never routes anyone through the truck.
 stage.setMode('dance');
@@ -339,5 +373,6 @@ console.log('PASS: all 52 characters present once, spacing, truck clearance, dan
             '      variety, catalog order, broken-asset fallback, chase with real leg movement,\n' +
             '      distance-driven stride, return to dancing, spotlight just behind the truck\n' +
             '      with the soloist backed onto it and the crowd watching from the far side,\n' +
+            '      a shuffled spotlight order giving everybody one turn a round,\n' +
             '      nobody inside the truck in any mode or between them, no culling of dancers,\n' +
             '      cleanup.');

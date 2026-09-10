@@ -90,6 +90,7 @@
     let castSize = 0;
     let failed = [];
     let soloist = null;       // Whoever is dancing in the middle during spotlight.
+    let spotlightHadATurn = new Set(); // Characters already picked this round.
     let stageExtent = null;   // The shape the ring actually took, around its centre.
     let stageLight = null;
     let guests = [];          // The app's own editor models, marching with us.
@@ -508,10 +509,28 @@
         }), { minX: 0, maxX: 0, minZ: 0, maxZ: 0 });
     }
 
-    function chooseSoloist(step) {
+    /* Who gets the spotlight next.
+     *
+     * Drawn at random rather than in catalog order, but out of a bag: everybody
+     * gets a turn before anybody gets a second one, and nobody follows themselves
+     * when the bag is refilled. A character who was still loading when the round
+     * started simply joins the bag, since it is worked out from whoever is on the
+     * street at the time rather than fixed in advance.
+     *
+     * This is the one place the scene uses real randomness. Everything else --
+     * who dances what, where they stand, how their timing varies -- is drawn from
+     * a seed so the party is the same on every page load; the point here is that
+     * it is different every time. */
+    function chooseSoloist() {
         if (!dancers.length) { soloist = null; return; }
-        const index = soloist ? dancers.indexOf(soloist) : -1;
-        soloist = dancers[(index + (step || 1) + dancers.length * 2) % dancers.length];
+        let waiting = dancers.filter(dancer => !spotlightHadATurn.has(dancer.uid));
+        if (!waiting.length) {
+            spotlightHadATurn.clear();
+            waiting = dancers.filter(dancer => dancer !== soloist);
+            if (!waiting.length) waiting = dancers.slice();
+        }
+        soloist = waiting[Math.min(waiting.length - 1, Math.floor(Math.random() * waiting.length))];
+        spotlightHadATurn.add(soloist.uid);
     }
 
     /* A pool of light on the road, so the middle of the U reads as a stage.
@@ -840,11 +859,13 @@
         stageLight.visible = material.opacity > 0.002;
     }
 
-    /* The stage reacts to whatever the viewer just pressed. */
-    function onModeChange(mode, detail) {
+    /* The stage reacts to whatever the viewer just pressed. Every call for the
+       spotlight draws a new soloist, whether it is the first press of F or the
+       tenth -- pressing it again is how you move the spotlight on. */
+    function onModeChange(mode) {
         const stage = window.BaraatStage;
         if (mode !== stage.MODES.spotlight) return;
-        chooseSoloist(detail && detail.cycleSoloist ? 1 : 0);
+        chooseSoloist();
         formStage();
     }
 
@@ -942,6 +963,7 @@
             stageLight = null;
         }
         soloist = null;
+        spotlightHadATurn = new Set();
         stageExtent = null;
         dancers = [];
         slots = [];
