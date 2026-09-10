@@ -101,17 +101,23 @@
 
         <!-- bottom buttons -->
         <div class="ui_buttons centerx hide_for_vr hide_this_ui">
-            <div class="ui ui_button button_share" id="ui_library"><img src="img/creator_icon_library.jpg" width="100%" class="nopoint"></div>
+            <!-- Saving and the creations gallery are off. Both panels are still in
+                 this file and still work; only the two ways in are commented out. -->
+            <!-- <div class="ui ui_button button_share" id="ui_library"><img src="img/creator_icon_library.jpg" width="100%" class="nopoint"></div> -->
             <div class="ui ui_button button_share" id="ui_share"><img src="img/creator_icon_share2.jpg" width="100%" class="nopoint"></div>
             <div class="ui ui_button button_music" id="ui_music"><img src="img/creator_icon_music3.jpg" width="100%" class="nopoint"></div>    
-            <div class="ui ui_button_big" id="ui_save">S A V E</div>
+            <!-- <div class="ui ui_button_big" id="ui_save">S A V E</div> -->
             <div class="ui ui_button button_vr" id="ui_vr"><img src="img/creator_icon_vr2.jpg" width="100%" class="nopoint"></div>
             <div class="ui ui_button button_fullscreen" id="ui_fullscreen"><img src="img/creator_icon_fullscreen2.jpg" width="100%" class="nopoint"></div>
             <div class="ui ui_button button_about" id="ui_about"><img src="img/creator_icon_about2.jpg" width="100%" class="nopoint"></div>
         </div>
 
-        <div class="ui_bgs centery EDITMODE hide_for_vr hide_this_ui"> 
-            <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad01" id="scene_grad01"></div><div class="ui_bg_label" id="scene_grad01_label">G R A D 0 1</div><div style="clear:both;"></div></div> 
+        <div class="ui_bgs centery EDITMODE hide_for_vr hide_this_ui">
+            <!-- Only SKY 01 is offered. The rest are kept below, commented out,
+                 so any of them can be put back by moving one line out. -->
+            <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_skybox01" id="scene_skybox01"></div><div class="ui_bg_label" id="scene_skybox01_label">S K Y 0 1</div><div style="clear:both;"></div></div>
+            <!--
+            <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad01" id="scene_grad01"></div><div class="ui_bg_label" id="scene_grad01_label">G R A D 0 1</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad02" id="scene_grad02"></div><div class="ui_bg_label" id="scene_grad02_label">G R A D 0 2</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad03" id="scene_grad03"></div><div class="ui_bg_label" id="scene_grad03_label">G R A D 0 3</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad04" id="scene_grad04"></div><div class="ui_bg_label" id="scene_grad04_label">G R A D 0 4</div><div style="clear:both;"></div></div>
@@ -119,13 +125,13 @@
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad06" id="scene_grad06"></div><div class="ui_bg_label" id="scene_grad06_label">G R A D 0 6</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad07" id="scene_grad07"></div><div class="ui_bg_label" id="scene_grad07_label">G R A D 0 7</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_grad08" id="scene_grad08"></div><div class="ui_bg_label" id="scene_grad08_label">G R A D 0 8</div><div style="clear:both;"></div></div>
-            <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_skybox01" id="scene_skybox01"></div><div class="ui_bg_label" id="scene_skybox01_label">S K Y 0 1</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_skybox02" id="scene_skybox02"></div><div class="ui_bg_label" id="scene_skybox02_label">S K Y 0 2</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_skybox03" id="scene_skybox03"></div><div class="ui_bg_label" id="scene_skybox03_label">S K Y 0 3</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item scene_sky01" id="scene_sky01"></div><div class="ui_bg_label" id="scene_sky01_label">S K Y 0 4</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item solid_01" id="scene_white"></div><div class="ui_bg_label" id="scene_white_label">S O L I D 0 1</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item solid_02" id="scene_black"></div><div class="ui_bg_label" id="scene_black_label">S O L I D 0 2</div><div style="clear:both;"></div></div>
             <div class="ui ui_bg ui_bg_row"><div class="ui_bg_item solid_03" id="scene_orange"></div><div class="ui_bg_label" id="scene_orange_label">S O L I D 0 3</div><div style="clear:both;"></div></div>
+            -->
         </div>
 
         <div class="camera_loop_running pulser centerx"></div>
@@ -194,16 +200,11 @@
             </div>
         </div></div>
 
-        <!-- header thumbs -->
-        <div class="header_thumbs_container centerx EDITMODE hide_for_vr hide_this_ui">
-            <div class="header_thumb" id="thumb0" data-idx="0"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb1" data-idx="1"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb2" data-idx="2"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb3" data-idx="3"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb4" data-idx="4"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb5" data-idx="5"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-            <div class="header_thumb" id="thumb6" data-idx="6"><img src="img/icon_plus3.png" width="100%" height="100%" style="opacity:0.85;"></div>
-        </div>
+        <!-- header thumbs: the seven character slots used to live here. Removed,
+             along with the way in to the model picker. The bundle still talks to
+             them ($("#thumb0").html(...) and friends), but each of those is a
+             jQuery call on an empty selection: it does nothing and throws nothing,
+             so there is no matching edit to make in build/js14.js. -->
 
         <!-- creator info -->
         <div class="creator_info centerx VIEWMODE"></div>
