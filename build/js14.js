@@ -784,7 +784,7 @@ class Render {
         var _0x409368 = _0xd46a63;
         this[_0x409368(0x7d3)]++,
         this['delta'] = this[_0x409368(0x311)][_0x409368(0x649)]();
-        if (this.is_running && !this.is_grabbing_frame && !GPAUSE) window.BaraatCar.update(this.delta);
+        if (this.is_running && !this.is_grabbing_frame && !GPAUSE) window.Baraat.update(this.delta);
         if (this[_0x409368(0x7d3)] % 0x3c === 0x0) {}
         !this[_0x409368(0x63e)] && (_0x409368(0x907) !== _0x409368(0x907) ? _0x415a3f[_0x409368(0x4c8)][_0x409368(0x4b6)][_0x409368(0x49e)](_0x11f6a6, 0x1, 0x1) : _G[_0x409368(0x8ba)][_0x409368(0x23e)]());
         _G[_0x409368(0x75d)] && _G['MYXR'][_0x409368(0x670)]();
@@ -2911,7 +2911,7 @@ class Sharing {
             _0x18a465(0x844) === 'DwXnM' ? this['load_default_scene'](_0x50a3e7) : this['log'](_0x18a465(0x860), _0x18a465(0x2d5));
     }
     ['load_default_scene'](_0x4a94f1) {
-        window.BaraatCar.start(_G.MYTHREE.scene);
+        window.Baraat.start(_G.MYTHREE.scene);
         var _0x1d23d4 = _0xd46a63;
         this['log'](_0x1d23d4(0x373), _0x1d23d4(0x51c)),
         $(_0x1d23d4(0x2cf))[_0x1d23d4(0x6e0)](),
@@ -2940,7 +2940,7 @@ class Sharing {
                                 _G[_0x33618a(0x8bb)]['camera']['position']['set'](_0x1eea9a['x'], _0x1eea9a['y'], _0x1eea9a['z'] + _0x2ae0c4),
                                 _G['MYTHREE']['camera'][_0x33618a(0x83a)](_0x1eea9a['tx'], _0x1eea9a['ty'], _0x1eea9a['tz']),
                                 _G[_0x33618a(0x8bb)][_0x33618a(0x6f0)][_0x33618a(0x89c)] = new THREE[(_0x33618a(0x2ee))](_0x1eea9a['tx'],_0x1eea9a['ty'],_0x1eea9a['tz']),
-                                window.BaraatCar.frameCamera(_G.MYTHREE.camera, _G.MYTHREE.controls),
+                                window.Baraat.frameCamera(_G.MYTHREE.camera, _G.MYTHREE.controls),
                                 this['all_models_loaded'](_0x4a94f1);
                             }
                         }
@@ -2955,7 +2955,7 @@ class Sharing {
         );
     }
     [_0xd46a63(0x664)]() {
-        window.BaraatCar.clear();
+        window.Baraat.clear();
         var _0xdbca05 = _0xd46a63;
         for (var _0x4f568b = 0x0; _0x4f568b < 0x7; _0x4f568b++) {
             _G[_0xdbca05(0x401)][_0x4f568b] && (_G['UMODELS'][_0x4f568b][_0xdbca05(0x707)](),
