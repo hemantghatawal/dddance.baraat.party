@@ -18,6 +18,7 @@ Everything readable is in `js/`. The obfuscated application bundle,
 | `js/baraat-road.js` | The street |
 | `js/baraat-car.js` | The band truck |
 | `js/baraat-crowd.js` | All the dancers, their formations, and the marching gait |
+| `js/baraat-views.js` | Where the camera stands: the free one and four fixed ones |
 | `js/baraat-ui.js` | The small on-screen control strip |
 | `js/baraat.js` | The conductor: the only thing the bundle talks to |
 | `css/baraat.css` | Styling for the control strip |
@@ -155,7 +156,7 @@ Three things are worth knowing about the driving:
 | `spotlight` | F | One soloist dances in a pool of light inside a U of onlookers. |
 
 SPACE toggles the procession, F enters the spotlight and then hands it to the next
-character, and ESC returns to dancing. Keystrokes aimed at the passcode box or any
+character, C cycles the camera (section 12), and ESC returns to dancing. Keystrokes aimed at the passcode box or any
 other input are ignored. On a phone there is no keyboard, so the same two actions
 are buttons in the corner.
 
@@ -298,12 +299,45 @@ work — moving everyone, turning them, running 48 mixers, and the gait — cost
 close to 1 ms. A phone will work harder; the crowd is not capped there, because
 capping it would mean quietly leaving characters out.
 
-## 12. Framing
+## 12. Cameras
 
-The conductor fits the camera to the party as a **rectangle**, not a bounding
-sphere: the celebration is long and shallow, and a sphere would push the camera
-much further back than it needs to be and leave everyone tiny. Each screen axis is
-fitted separately and the larger of the two distances wins.
+The right-hand strip lists five views. **FREE CAM** is the app's own look button:
+drag to orbit, scroll to zoom. The other four hold a shot for you, and none of
+them is really fixed -- each keeps its framing while the party moves down the
+road, it just stops taking orders from the mouse. **C** cycles through them.
+
+| View | Where it stands |
+| --- | --- |
+| FREE | Orbits, and fits the whole celebration on screen |
+| SOLO | In front of the spotlight dancer, above the heads watching them |
+| BACK | Behind the back row, high enough to see over everybody |
+| FRONT | Down the road ahead of the truck, looking back at the procession |
+| POV | At the eye level of somebody standing in the crowd |
+
+Driving a camera is two lines: write `camera.position` and `controls.target`, and
+let the app's own `controls.update()` -- which runs after this code every frame --
+point the camera at that target. Setting both means the two never fight.
+
+Choosing SOLO also calls for a soloist, because a camera aimed at one is not much
+use without one.
+
+**The POV camera** has two problems worth knowing about. The first is that heads
+here range from a human skull to a whole watermelon, so there is no distance in
+front of the face that clears every one of them; the body whose eyes we borrow is
+simply not drawn, the way a first-person camera always does it. The second is
+choosing whose eyes: standing in a crowd means people in front of you, and that
+is the point of the shot -- what ruins it is somebody close enough to fill the
+frame. Candidates are scored on how far back they stand from the truck's body (or
+the soloist), squared, so distance is the main driver, with a small penalty for
+each person standing within a couple of metres of their eyeline. Anyone pressed
+against the vehicle is skipped, or the shot is a wheel arch.
+
+## 13. Fitting the free camera
+
+The free camera fits the party as a **rectangle**, not a bounding sphere: the
+celebration is long and shallow, and a sphere would push the camera much further
+back than it needs to be and leave everyone tiny. Each screen axis is fitted
+separately and the larger of the two distances wins.
 
 The viewing angle comes from `camera_start` in `ajax/vars_and_settings.json`; only
 the distance is recomputed. On a tall, narrow screen the camera also looks down
@@ -311,23 +345,42 @@ into the party more steeply, because seen edge-on from a phone everyone hides
 behind the person in front.
 
 While the procession is running, the camera and its orbit target slide by the same
-amount the crowd moved — which keeps the party framed while leaving whatever angle
-and zoom you chose untouched. The framing is recomputed on resize and whenever the
-mode changes, since a ring is a very different shape from a marching column, and
-the spotlight framing includes the truck now that the stage sits right behind it.
+amount the crowd moved -- which keeps the party framed while leaving whatever
+angle and zoom you chose untouched. The framing is recomputed on resize and
+whenever the mode changes, since a ring is a very different shape from a marching
+column.
 
-One guard worth knowing about: a camera whose canvas has not been sized yet has an
-aspect of zero or NaN, and fitting to that gives a NaN position that never
-recovers — every later comparison against NaN is false, so the scene would stay
-blank forever. The fit waits for a real viewport and retries until it gets one.
+Two guards, both learned the hard way. A camera whose canvas has not been sized
+yet has an aspect of zero or NaN, and fitting to that gives a NaN position that
+never recovers -- every later comparison against NaN is false, so the scene would
+stay blank forever; the fit waits for a real viewport and retries. And a fixed
+shot that cannot be worked out, because whatever it was following has gone, is
+never written to the camera: it holds the last good frame instead.
 
-## 13. Checking it
+## 14. Why characters used to wink out
+
+Frustum culling tests a mesh's bounding sphere, and for a **skinned** mesh
+three.js measures that from the geometry as authored -- before the skeleton moves
+any of it. It is the same problem as sizing a character in section 4, and it has
+the same cause: 102 of the 136 skinned meshes in this scene have a bounding sphere
+with a radius under 0.2, essentially a point. So as the camera moved, characters
+vanished while their bodies were still plainly on screen. Sweeping the camera
+right round the party used to drop the draw calls from 189 to 153 -- three dozen
+dancers gone.
+
+There is no substitute sphere that would be right, because the drawn vertices have
+no fixed relationship to the authored ones here. These meshes are simply always
+submitted (`frustumCulled = false`), which is what the count staying at 189 all the
+way round now demonstrates.
+
+## 15. Checking it
 
 ```sh
 node --check build/js14.js
 for f in js/*.js; do node --check "$f"; done
 node scripts/test-baraat-car.cjs
 node scripts/test-baraat-crowd.cjs
+node scripts/test-baraat-views.cjs
 python3 -m http.server 8000
 ```
 

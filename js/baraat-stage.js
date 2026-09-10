@@ -92,6 +92,8 @@
             toggleProcession();
         } else if (event.code === 'KeyF') {
             toggleSpotlight();
+        } else if (event.code === 'KeyC') {
+            window.BaraatViews && window.BaraatViews.cycle();
         } else if (event.code === 'Escape' && mode !== MODES.dance) {
             setMode(MODES.dance);
         }

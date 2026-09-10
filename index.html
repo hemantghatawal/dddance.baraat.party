@@ -138,9 +138,21 @@
 
         <!-- controls buttons desktop -->
         <div class="controls_buttons centery EDITMODE hide_for_vr hide_this_ui">
-            <div class="ui ui_interact_button edit_mode_buttons" data-mode="look" id="interact_look">
-                <img src="img/icon_look2.png" width="15" height="15" style="margin-top:1px;"><br>L<br>O<br>O<br>K
+            <div class="ui ui_interact_button edit_mode_buttons ui_interact_button_active" data-mode="look" id="interact_look" title="Free camera: drag to orbit, scroll to zoom">
+                <img src="img/icon_look2.png" width="15" height="15" style="margin-top:1px;"><br>F<br>R<br>E<br>E<br><br>C<br>A<br>M
             </div>
+            <!-- GRAB and BOTH are off: dragging always moves the camera, never a model.
+            <div class="ui ui_interact_button edit_mode_buttons" data-mode="move" id="interact_move">
+              <img src="img/icon_grab2.png" width="15" height="15"  style="margin-top:1px;"><br>G<br>R<br>A<br>B
+            </div>
+            <div class="ui ui_interact_button edit_mode_buttons"  data-mode="both" id="interact_both">
+                <img src="img/icon_look2.png" width="15" height="15"  style="margin-top:3px;"><br>
+                <img src="img/icon_grab2.png" width="15" height="15"><br>B<br>O<br>T<br>H
+            </div>
+            -->
+            <!-- The fixed cameras are added here by js/baraat-ui.js, in the same
+                 column and the same style, so they read as one list of views. -->
+        </div>
             <div class="ui ui_interact_button edit_mode_buttons" data-mode="move" id="interact_move">
               <img src="img/icon_grab2.png" width="15" height="15"  style="margin-top:1px;"><br>G<br>R<br>A<br>B
             </div>
@@ -152,12 +164,16 @@
 
         <!-- controls buttons mobile -->
         <div class="controls_buttons_mobile centery EDITMODE hide_for_vr">
-            <div class="ui ui_interact_mobile_button ui_interact_mobile_button_active edit_mode_buttons" data-mode="camera" id="interact_camera">
-                <img src="img/icon_look2.png" width="14" height="14" style="margin-top:1px;"><br>L<br>O<br>O<br>K
+            <div class="ui ui_interact_mobile_button ui_interact_mobile_button_active edit_mode_buttons" data-mode="camera" id="interact_camera" title="Free camera: drag to orbit, pinch to zoom">
+                <img src="img/icon_look2.png" width="14" height="14" style="margin-top:1px;"><br>F<br>R<br>E<br>E<br><br>C<br>A<br>M
             </div>
+            <!-- GRAB is off here too: dragging always moves the camera, never a model.
             <div class="ui ui_interact_mobile_button edit_mode_buttons" data-mode="move" id="interact_move">
               <img src="img/icon_grab2.png" width="14" height="14"  style="margin-top:1px;"><br>G<br>R<br>A<br>B
             </div>
+            -->
+            <!-- The fixed cameras are added here by js/baraat-ui.js. The app removes
+                 the desktop strip above on phones, so this is the one they land in. -->
         </div>
 
         <!-- info: title/description -->
@@ -597,6 +613,7 @@
         <script src="js/baraat-road.js"></script>
         <script src="js/baraat-car.js"></script>
         <script src="js/baraat-crowd.js"></script>
+        <script src="js/baraat-views.js"></script>
         <script src="js/baraat.js"></script>
         <script src="build/js14.js"></script>
 

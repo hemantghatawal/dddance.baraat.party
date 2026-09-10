@@ -157,6 +157,20 @@ function nobodyInsideTheTruck(when) {
 }
 
 assert.equal(stage.TRUCK.laneZ, 0, 'The truck drives down the middle of the road');
+
+/* Skinned meshes must not be frustum culled here. three.js measures a skinned
+   mesh's bounding sphere from the geometry as authored, before the skeleton
+   moves any of it, and for most of these models that comes out as very nearly a
+   point -- so characters wink out while their bodies are still on screen. */
+for (const dancer of crowd.dancers) {
+    let meshes = 0;
+    dancer.holder.traverse(part => {
+        if (!part.isSkinnedMesh && !part.isMesh) return;
+        meshes++;
+        assert.equal(part.frustumCulled, false, dancer.uid + ' is never culled while on screen');
+    });
+    assert.ok(meshes > 0, dancer.uid + ' has something to draw');
+}
 nobodyInsideTheTruck('when the crowd first forms up');
 
 // --- 3. Different characters, different dances, different timing.
@@ -325,4 +339,5 @@ console.log('PASS: all 52 characters present once, spacing, truck clearance, dan
             '      variety, catalog order, broken-asset fallback, chase with real leg movement,\n' +
             '      distance-driven stride, return to dancing, spotlight just behind the truck\n' +
             '      with the soloist backed onto it and the crowd watching from the far side,\n' +
-            '      nobody inside the truck in any mode or between them, cleanup.');
+            '      nobody inside the truck in any mode or between them, no culling of dancers,\n' +
+            '      cleanup.');

@@ -303,6 +303,22 @@
         return { height: Math.max(0.001, bounds.max.y - bounds.min.y), floor: bounds.min.y };
     }
 
+    /* Stop three.js from culling a dancer that is plainly on screen.
+     *
+     * Frustum culling tests a mesh's bounding sphere, and for a skinned mesh
+     * three.js measures that from the geometry as authored -- before the skeleton
+     * moves any of it. For most of these models that sphere comes out as very
+     * nearly a point (102 of the 136 skinned meshes in this scene have one with a
+     * radius under 0.2), so as the camera moves, characters wink out while their
+     * bodies are still in shot. There is no sphere we could substitute that would
+     * be right, because the drawn vertices have no fixed relationship to the
+     * authored ones here, so these meshes are simply always submitted. */
+    function keepVisible(root) {
+        root.traverse(part => {
+            if (part.isSkinnedMesh || part.isMesh) part.frustumCulled = false;
+        });
+    }
+
     function addDancer(model, dance, slot, gltf) {
         const random = randomizer(seedFrom(model.uid));
         const root = gltf.scene;
@@ -315,6 +331,8 @@
         const groundY = -floor * scale;         // Put their feet on the road.
         root.position.y = groundY;
         holder.add(root);
+
+        keepVisible(root);
 
         // Read the rest pose before the dance clip has a chance to move anything.
         const rig = captureGait(root);
@@ -628,6 +646,7 @@
             const slot = guestSlots.shift();
             if (!slot) return; // Every place is taken; leave the model where it is.
             resizeGuest(model);
+            if (model.mesh) keepVisible(model.mesh);
             guests.push({
                 index: index, uid: model.uid, model: model, slot: slot,
                 rig: captureGuestRig(model),
