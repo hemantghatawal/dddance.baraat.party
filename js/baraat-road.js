@@ -25,7 +25,7 @@
 
     let group = null;
     let texture = null;
-    let hiddenGrid = null; // The scene's own GridHelper, hidden while the road is up.
+    let hiddenGrids = []; // The app's own grids, put away while the road is up.
 
     /* One tile of road, drawn in 2D and then repeated along the street.
        The canvas is as wide as the road and as long as one tile. */
@@ -108,26 +108,45 @@
         }
 
         scene.add(group);
-        hideSceneGrid();
         update();
     }
 
-    /* The app's own grid is the floor it draws when there is no road. Two floors at
-       the same height flicker, so the grid steps aside while the baraat is on. */
-    function hideSceneGrid() {
-        const grid = window._G && _G.MYTHREE && _G.MYTHREE.grid;
-        if (!grid || !grid.material) return;
-        hiddenGrid = { grid: grid, visible: grid.material.visible };
-        grid.material.visible = false;
+    /* Put away the app's own floor and walls.
+     *
+     * Without a road the app draws its editing box: a GridHelper floor, a second
+     * one just under it, and four more standing on edge to mark the eight-unit
+     * area a model can be dragged around in. The floor sits a millimetre under
+     * the asphalt, which is inside the depth buffer's precision, so it shows
+     * through in patches; the walls stand in mid-air across a street that is 260
+     * units long. None of it belongs to a procession.
+     *
+     * Every GridHelper in the scene is hidden, which is precise as well as simple:
+     * the road is built from planes and boxes, so nothing of ours is a GridHelper.
+     *
+     * This has to be re-checked each frame rather than done once. Setting a scene
+     * does not hide the grid, it throws the old one away and builds a new one, and
+     * the opening scene is set just after the road is built -- so hiding it once,
+     * at the start, hid a grid that was about to be replaced. */
+    function hideAppGrids() {
+        const scene = group && group.parent;
+        if (!scene) return;
+        scene.traverse(part => {
+            if (part.type !== 'GridHelper' || !part.material || !part.material.visible) return;
+            hiddenGrids.push(part);
+            part.material.visible = false;
+        });
     }
 
-    function restoreSceneGrid() {
-        if (hiddenGrid && hiddenGrid.grid.material) hiddenGrid.grid.material.visible = hiddenGrid.visible;
-        hiddenGrid = null;
+    function restoreAppGrids() {
+        for (const grid of hiddenGrids) {
+            if (grid.material) grid.material.visible = true;
+        }
+        hiddenGrids = [];
     }
 
     function update() {
         if (!group) return;
+        hideAppGrids();
         // Snap to whole tiles so the painted markings never appear to slide.
         const truckX = window.BaraatStage.truck.x;
         group.position.x = Math.round(truckX / CONFIG.tileLength) * CONFIG.tileLength;
@@ -141,7 +160,7 @@
         if (texture) texture.dispose();
         group = null;
         texture = null;
-        restoreSceneGrid();
+        restoreAppGrids();
     }
 
     window.BaraatRoad = Object.freeze({ start, update, clear, CONFIG });
