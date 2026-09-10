@@ -253,6 +253,43 @@ for (const dancer of onlookers) {
         'Onlookers keep time gently rather than dancing full out');
 }
 assert.ok(Math.abs(soloist.action.timeScale - soloist.clipRate) < 1e-9, 'The soloist dances full out');
+// The soloist turns their back on the truck and dances to the crowd, and the
+// crowd gathers on the far side of them from it, so it is the backdrop.
+function facingOf(dancer) {
+    return { x: Math.sin(dancer.holder.rotation.y), z: Math.cos(dancer.holder.rotation.y) };
+}
+const toTruck = { x: stage.truck.x - centre.x, z: stage.truck.z - centre.z };
+const truckLength = Math.hypot(toTruck.x, toTruck.z);
+const look = facingOf(soloist);
+assert.ok((look.x * toTruck.x + look.z * toTruck.z) / truckLength < -0.95,
+    'The soloist has their back to the truck');
+
+const crowdMiddle = onlookers.reduce((sum, dancer) => ({
+    x: sum.x + (dancer.holder.position.x - centre.x) / onlookers.length,
+    z: sum.z + (dancer.holder.position.z - centre.z) / onlookers.length
+}), { x: 0, z: 0 });
+const crowdLength = Math.hypot(crowdMiddle.x, crowdMiddle.z);
+assert.ok((crowdMiddle.x * toTruck.x + crowdMiddle.z * toTruck.z) / (crowdLength * truckLength) < -0.7,
+    'The crowd watches from the far side of the soloist from the truck');
+/* The horseshoe reaches further across the road than back towards the viewer, so
+   its middle sits a little off the soloist's eyeline rather than dead ahead. What
+   matters is that every onlooker is in front of them, not behind. */
+assert.ok((look.x * crowdMiddle.x + look.z * crowdMiddle.z) / crowdLength > 0.8,
+    'The soloist dances towards the crowd');
+for (const dancer of onlookers) {
+    const seat = { x: dancer.holder.position.x - centre.x, z: dancer.holder.position.z - centre.z };
+    const away = Math.hypot(seat.x, seat.z);
+    assert.ok((look.x * seat.x + look.z * seat.z) / away > -0.1,
+        dancer.uid + ' is watching from in front of the soloist, not behind them');
+}
+for (const dancer of onlookers) {
+    const eyes = facingOf(dancer);
+    const toStage = { x: centre.x - dancer.holder.position.x, z: centre.z - dancer.holder.position.z };
+    const reach = Math.hypot(toStage.x, toStage.z);
+    assert.ok((eyes.x * toStage.x + eyes.z * toStage.z) / reach > 0.9,
+        dancer.uid + ' is watching the soloist');
+}
+
 const behindTail = stage.truck.x - stage.TRUCK.length / 2 - centre.x;
 assert.ok(behindTail > 0, 'The soloist is behind the truck, not in front of it');
 assert.ok(behindTail < crowd.CONFIG.stageGap + stage.TRUCK.clearance + 0.4,
@@ -286,5 +323,6 @@ assert.equal(crowd.status().loaded, 0);
 
 console.log('PASS: all 52 characters present once, spacing, truck clearance, dance choice and timing\n' +
             '      variety, catalog order, broken-asset fallback, chase with real leg movement,\n' +
-            '      distance-driven stride, return to dancing, spotlight just behind the truck,\n' +
+            '      distance-driven stride, return to dancing, spotlight just behind the truck\n' +
+            '      with the soloist backed onto it and the crowd watching from the far side,\n' +
             '      nobody inside the truck in any mode or between them, cleanup.');

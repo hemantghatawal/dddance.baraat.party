@@ -174,14 +174,26 @@ that keeps moving away.
   truck drives down the middle of the road, so the front rows can only use the
   lanes to either side of it — which is what a baraat actually looks like: a few
   people walking alongside the band, the rest packed in behind.
-- **Spotlight.** A horseshoe opening towards the viewer, built from the inside
-  out, centred on the road **immediately behind the truck's tail**, so the band is
-  right there playing for the soloist. Seats in the outer rings that would land on
-  the truck are dropped rather than the whole ring being pushed back — that is
-  what keeps the stage tucked in behind the band. Outer rows are allowed onto the
-  verge, the way people watching a street performance end up on the pavement.
-  Places are handed out by the angle a dancer is already standing at, so people
-  mostly stay on their own side instead of all crossing the middle.
+- **Spotlight.** A horseshoe, built from the inside out, centred on the road
+  **immediately behind the truck's tail**, so the band is right there playing for
+  the soloist. The whole horseshoe is turned a quarter turn anti-clockwise, which
+  brings the crowd round to the far side of the soloist from the truck; the
+  soloist then faces the crowd, which puts the truck squarely at their back as a
+  backdrop. Seats that would land on the truck are dropped rather than the whole
+  ring being pushed away — that is what keeps the stage tucked in behind the band.
+
+  The horseshoe reaches about 100° round from the thick of the crowd in one
+  direction and only about 54° in the other, so the near arm never closes across
+  the soloist. That asymmetry is doing the same job the opening used to do before
+  the turn: keeping a clear line from the viewer to the dance. It does mean the
+  crowd's middle sits a little off the soloist's eyeline rather than dead ahead —
+  what the test checks is that every onlooker is in front of them, not behind.
+
+  Outer rows are allowed onto the verge, the way people watching a street
+  performance end up on the pavement. Places are handed out by the angle a dancer
+  is already standing at, so people mostly stay on their own side instead of all
+  crossing the middle, and the camera fits the shape the ring actually took rather
+  than assuming a circle.
 
 ### Nobody stands in the truck
 

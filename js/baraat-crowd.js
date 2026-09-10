@@ -38,9 +38,15 @@
         bob: 0.07,            // Metres the body rises on each step.
         stageGap: 1.5,        // Room between the truck's tail and the soloist.
         stageRadius: 3.2,     // Radius of the innermost row of onlookers.
-        stageRingGap: 1.15,   // Distance between rows of the U.
-        stageArc: 2.18,       // Radians either side of the opening: about 250 degrees.
-        stageSpacing: 1.3,    // Room between onlookers along a row.
+        stageRingGap: 1.02,   // Distance between rows of the U.
+        stageTurn: 1.57,      // Radians the whole U is turned anti-clockwise from above.
+        /* How far the horseshoe reaches round from the thick of the crowd. It
+           reaches further across the road than back towards the viewer, so the
+           near arm never closes across the soloist -- the same reason the U used
+           to open towards the viewer before it was turned. */
+        stageArcFar: 1.75,    // About 100 degrees, across the road.
+        stageArcNear: 0.95,   // About 54 degrees, back towards the viewer.
+        stageSpacing: 1.18,   // Room between onlookers along a row.
         onlookerPace: 0.3,    // Onlookers keep time gently instead of dancing full out.
         bodyRadius: 0.95,     // A place holds a person, and people are wider than a point.
         facingJitter: 0.4,    // Radians of "not everyone stands perfectly square".
@@ -80,7 +86,7 @@
     let castSize = 0;
     let failed = [];
     let soloist = null;       // Whoever is dancing in the middle during spotlight.
-    let stageOuterRadius = 0; // How wide the ring actually ended up.
+    let stageExtent = null;   // The shape the ring actually took, around its centre.
     let stageLight = null;
     let guests = [];          // The app's own editor models, marching with us.
     let guestSlots = [];      // Places held open for them.
@@ -424,6 +430,12 @@
         return { x: truck.x - (shape.length / 2 + shape.clearance + CONFIG.stageGap), z: truck.z };
     }
 
+    /* The yaw pointing from the middle of the stage towards the thick of the
+       crowd -- the closed end of the horseshoe. */
+    function crowdSide() {
+        return Math.PI + CONFIG.stageTurn;
+    }
+
     function buildStageSlots(count) {
         const centre = stageCentre();
         const box = truckBox();
@@ -431,10 +443,14 @@
         for (let ring = 0; places.length < count; ring++) {
             const radius = CONFIG.stageRadius + ring * CONFIG.stageRingGap;
             // Fit as many as will stand comfortably along this row's arc.
-            const seats = Math.max(4, Math.floor((CONFIG.stageArc * 2 * radius) / CONFIG.stageSpacing));
+            const sweep = CONFIG.stageArcFar + CONFIG.stageArcNear;
+            const seats = Math.max(4, Math.floor((sweep * radius) / CONFIG.stageSpacing));
             for (let seat = 0; seat < seats && places.length < count; seat++) {
-                // Angle 0 faces the opening; the arc sweeps away from it both ways.
-                const angle = Math.PI - CONFIG.stageArc + (seat + 0.5) * (CONFIG.stageArc * 2 / seats);
+                /* Angles run from the viewer's side round towards the truck. The
+                   crowd gathers on the far side of the soloist from the truck --
+                   which is what stageTurn swings the horseshoe anti-clockwise to
+                   arrange -- and reaches further one way than the other. */
+                const angle = crowdSide() - CONFIG.stageArcFar + (seat + 0.5) * (sweep / seats);
                 const dx = Math.sin(angle) * radius, dz = Math.cos(angle) * radius;
                 /* The truck is parked just off the closed end of the U, so the
                    rings that reach past it lose those seats to it. Skipping them
@@ -462,7 +478,12 @@
         // The editor models stand on the outside of the ring.
         const all = buildStageSlots(onlookers.length + guests.length);
         guests.forEach((guest, index) => { guest.stageSlot = all[onlookers.length + index] || null; });
-        stageOuterRadius = all.reduce((widest, place) => Math.max(widest, place.radius), CONFIG.stageRadius);
+        // The camera needs the shape the ring actually took, which is no longer a
+        // simple circle now that the U is turned and loses seats to the truck.
+        stageExtent = all.reduce((box, place) => ({
+            minX: Math.min(box.minX, place.dx), maxX: Math.max(box.maxX, place.dx),
+            minZ: Math.min(box.minZ, place.dz), maxZ: Math.max(box.maxZ, place.dz)
+        }), { minX: 0, maxX: 0, minZ: 0, maxZ: 0 });
     }
 
     function chooseSoloist(step) {
@@ -728,9 +749,8 @@
         if (mode === stage.MODES.spotlight) {
             const centre = stageCentre();
             if (dancer === soloist) {
-                // Turn towards the open side of the U, so the audience -- and the
-                // viewer -- are looking at the front of them.
-                return { x: centre.x, z: centre.z, facing: CONFIG.modelForward };
+                // Face the crowd, which puts the band truck at their back.
+                return { x: centre.x, z: centre.z, facing: crowdSide() + CONFIG.modelForward };
             }
             const seat = dancer.stageSlot;
             if (seat) return { x: centre.x + seat.dx, z: centre.z + seat.dz, facing: null };
@@ -813,19 +833,22 @@
         const truck = stage.truck;
         if (!slots.length) return null;
         if (stage.mode === stage.MODES.spotlight) {
-            /* The ring, room for the people standing in the back row, and the
-               truck parked off its closed end -- which is part of the picture now
-               that the spotlight sits right behind it. */
+            /* The ring as it actually came out, room for the people standing in
+               it, and the truck parked at the soloist's back -- which is part of
+               the picture now that the spotlight sits right behind it. */
             const centre = stageCentre();
-            const radius = (stageOuterRadius || CONFIG.stageRadius) + CONFIG.bodyRadius;
-            const back = centre.x - radius;
-            const front = Math.max(centre.x + radius, truck.x + stage.TRUCK.length / 2);
+            const shape = stageExtent || { minX: -CONFIG.stageRadius, maxX: CONFIG.stageRadius,
+                                           minZ: -CONFIG.stageRadius, maxZ: CONFIG.stageRadius };
+            const back = centre.x + shape.minX - CONFIG.bodyRadius;
+            const front = Math.max(centre.x + shape.maxX + CONFIG.bodyRadius,
+                                   truck.x + stage.TRUCK.length / 2);
+            const near = centre.z + shape.maxZ + CONFIG.bodyRadius;
+            const far = centre.z + shape.minZ - CONFIG.bodyRadius;
             return {
                 centerX: (back + front) / 2,
-                centerZ: centre.z,
+                centerZ: (near + far) / 2,
                 halfX: (front - back) / 2,
-                // The U is open towards the viewer, so it is shallower than it is wide.
-                halfZ: radius * 0.62
+                halfZ: (near - far) / 2
             };
         }
         let minX = 0, maxX = 0, minZ = truck.z, maxZ = truck.z;
@@ -896,7 +919,7 @@
             stageLight = null;
         }
         soloist = null;
-        stageOuterRadius = 0;
+        stageExtent = null;
         dancers = [];
         slots = [];
         guests = [];
