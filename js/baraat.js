@@ -12,6 +12,7 @@
     const CONFIG = Object.freeze({
         margin: 1.12,     // Leave a little air around the party when fitting the camera.
         headroom: 1.6,    // Vertical room for the dancers and the truck's roof.
+        portraitElevation: 0.72, // Radians (about 41 degrees) on a tall, narrow screen.
         minDistance: 9,
         maxDistance: 40
     });
@@ -22,6 +23,8 @@
     function parts() {
         return [window.BaraatRoad, window.BaraatCar, window.BaraatCrowd].filter(Boolean);
     }
+
+    function ui() { return window.BaraatUI; }
 
     /* How much room the whole celebration takes up, and where its middle is.
        The crowd knows its own shape; without it we still frame the truck. */
@@ -47,7 +50,8 @@
            it, plus enough room for the dancers themselves and the truck. */
         const vertical = THREE.Math.degToRad(camera.fov) / 2;
         const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-        const tilt = Math.asin(Math.min(1, Math.max(-1, framing.direction.y)));
+        const direction = viewDirection(camera.aspect);
+        const tilt = Math.asin(Math.min(1, Math.max(-1, direction.y)));
         const halfUp = bounds.halfZ * Math.sin(Math.PI / 2 - tilt) + CONFIG.headroom;
         const distance = Math.min(CONFIG.maxDistance, Math.max(CONFIG.minDistance, CONFIG.margin * Math.max(
             bounds.halfX / Math.tan(horizontal),
@@ -55,8 +59,7 @@
         )));
 
         const target = new THREE.Vector3(bounds.centerX, framing.targetY, bounds.centerZ);
-        const direction = framing.direction.clone().multiplyScalar(distance);
-        camera.position.copy(target).add(direction);
+        camera.position.copy(target).addScaledVector(direction, distance);
         controls.target.copy(target);
         camera.lookAt(target);
         framing.aspect = camera.aspect;
@@ -75,6 +78,20 @@
         camera.position.x += shift;
         controls.target.x += shift;
         followX = centerX;
+    }
+
+    /* On a phone held upright the crowd is seen almost edge on, and everyone
+       hides behind the person in front. Tall, narrow screens therefore look down
+       into the party more steeply; wide screens keep the angle chosen in
+       ajax/vars_and_settings.json. */
+    function viewDirection(aspect) {
+        const base = framing.direction;
+        const flat = Math.hypot(base.x, base.z) || 1;
+        const baseElevation = Math.asin(Math.min(1, Math.max(-1, base.y)));
+        const portrait = Math.min(1, Math.max(0, (1 - aspect) / 0.45));
+        const elevation = baseElevation + portrait * Math.max(0, CONFIG.portraitElevation - baseElevation);
+        const level = Math.cos(elevation);
+        return new THREE.Vector3(base.x / flat * level, Math.sin(elevation), base.z / flat * level);
     }
 
     function frameCamera(camera, controls) {
@@ -97,6 +114,7 @@
         followX = null;
         for (const part of parts()) part.start(scene);
         window.BaraatStage.ready = true;
+        ui() && ui().show(true);
     }
 
     function update(delta) {
@@ -105,10 +123,12 @@
         // smoothly rather than teleporting, and a hidden pane still animates.
         for (const part of parts()) part.update(delta);
         followParty();
+        ui() && ui().paint();
     }
 
     function clear() {
         window.BaraatStage.ready = false;
+        ui() && ui().show(false);
         for (const part of parts()) part.clear();
         window.BaraatStage.reset();
         framing = null;

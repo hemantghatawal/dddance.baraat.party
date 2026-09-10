@@ -1,0 +1,315 @@
+# How the baraat works
+
+The opening scene is a baraat: every dancing character in the catalog celebrating
+around a band truck on a street. This walks through how it is put together, in the
+order you would need to understand it.
+
+If you only want to try it: serve the folder, open the page, press ENTER, then
+press **SPACE** and **F**.
+
+## 1. Where the code lives
+
+Everything readable is in `js/`. The obfuscated application bundle,
+`build/js14.js`, is touched in four places only.
+
+| File | What it is |
+| --- | --- |
+| `js/baraat-stage.js` | Shared state: which way the road runs, where the truck is, what the party is doing, and the keyboard shortcuts |
+| `js/baraat-road.js` | The street |
+| `js/baraat-car.js` | The band truck |
+| `js/baraat-crowd.js` | All the dancers, their formations, and the marching gait |
+| `js/baraat-ui.js` | The small on-screen control strip |
+| `js/baraat.js` | The conductor: the only thing the bundle talks to |
+| `css/baraat.css` | Styling for the control strip |
+
+The bundle's four hooks are one line each, in `Render.render` (update),
+`Sharing.load_default_scene` (start and camera) and `Sharing.clear_all_models`
+(teardown). They all call `window.Baraat`, and the conductor starts and stops
+everything else. That is why adding a road and 48 dancers did not mean four more
+hooks: it meant none.
+
+The update hook sits **after** the bundle's own `animate_models()` call. That
+matters: the crowd writes bone rotations directly, and anything written before
+the app's animation mixers run would simply be overwritten by them.
+
+## 2. Reading the catalog
+
+`ajax/models.json` holds 70 entries. An entry is a dancing character when its
+`kind` is `animated` and its `category` is not `objects`. That is **52
+characters**: 42 in `characters`, 9 in `irl` (they are people too), and `banana2`,
+which has no category at all but is a fully rigged, animated character. It leaves
+out the 14 static props (couch, pizza, chess set) and the three animated props
+(disco ball, cards, cubes), which have no skeleton to dance with.
+
+Two details are easy to get wrong:
+
+- `henryporter1` is listed **twice**, with two overlapping sets of dances. The app
+  shuffles `_G.MODELS` on load, so keeping "whichever came first" would give that
+  character a different dance on every page load. The two entries are merged
+  instead, and the cast is sorted by uid, so the baraat is the same party each
+  time.
+- Two entries (`henryporter1`'s "Head Bang", `watermelon2`'s "Swing") name a
+  `.gltf` that is not on disk, and three characters had a texture file whose name
+  contained a literal `%20` while the glTF asked for the decoded name — so the
+  texture 404'd and the whole character failed to load. The filenames are fixed,
+  and the loader now falls back to a character's next-best dance rather than
+  losing them. If every one of a character's dances fails, it says so loudly.
+
+## 3. The seven-slot limit, and why the crowd sits outside it
+
+The app has seven editable model slots: `_G.MAX_MODELS`, the `_G.UMODELS` array,
+and about thirty `for (i = 0; i < 0x7; i++)` loops through the bundle. Each slot
+is wired to a thumbnail, a row of sliders, the share URL format and the AR and VR
+code paths.
+
+Raising that number would mean rewriting those loops in obfuscated code and
+generating 52 thumbnails and slider rows — and would very likely break the editor,
+sharing and AR. So the crowd is a **scene system** instead, the same way the truck
+is: it loads and owns its own models and never touches `_G.UMODELS`. The seven-slot
+limit is the limit on *editable* models, and it is simply not the thing standing
+between the scene and 52 dancers.
+
+The four characters the opening scene loads into editor slots stay there and stay
+fully editable. The crowd loads the other 48 and skips those four, so every
+character appears exactly once. `scripts/test-baraat-crowd.cjs` asserts that count
+against the real catalog, so it cannot quietly drift.
+
+## 4. Sizing a character (the surprising part)
+
+The obvious way to size a model is a bounding box round it. That does not work
+here, and it is worth understanding why.
+
+These are **skinned meshes**. The vertices you see are placed by the skeleton at
+draw time; three.js measures the geometry as it was authored, before any of that.
+For most of these models `Box3.setFromObject` comes back empty or nonsensical.
+That is exactly why the app's own sizing leaves Ackbub roughly six units tall
+while everyone else is two.
+
+The skeleton is the honest measure, and every one of the 52 characters is on a
+Mixamo rig. `HeadTop_End` is the crown of the skull, so a little is added for hair
+and hats; the lowest bone is a toe, just above the sole, so a little is taken off
+the bottom. That gives both the height to scale to and the height to stand at.
+
+The bone name prefix is not the same across the catalog — `mixamorig:LeftUpLeg`,
+`mixamorig_LeftUpLeg`, and one model with its own prefix entirely — so bones are
+always matched by the **end** of their name. That one detail is what makes the
+crowd, the sizing and the gait work for all 52 characters instead of most of them.
+
+## 5. The street
+
+`js/baraat-road.js` paints one tile of asphalt into a `<canvas>` — speckle, two
+solid edge lines, one dashed centre line — and repeats it along a 260-unit strip,
+with a kerb and a verge on each side.
+
+The party keeps walking in one direction for as long as you hold the procession,
+so the road has to feel endless. It is not: it is one long strip that re-centres
+itself on the truck. Because it only ever jumps by a **whole number of texture
+tiles**, the painted markings land in exactly the same place after a jump and the
+move is invisible. The app's own `GridHelper` steps aside while the road is up
+(two floors at the same height flicker) and is restored on teardown.
+
+## 6. The truck
+
+`scripts/prepare-baraat-car.cjs` produced `models/baraat-car/baraat-car.glb` from
+the original conversion: it extracts the truck assembly, recalculates bounds from
+actual vertices, stands the tires on the ground, and groups each wheel around its
+own axle centre. Body and wheels are merged by material, so 46 draw batches
+replace thousands of tiny meshes.
+
+```text
+baraat-car
+├── body
+├── wheel-front-left-steering
+│   └── wheel-front-left
+└── ... three more wheels
+```
+
+The steering groups are added in JavaScript. Rotating a wheel around its local Z
+spins it on its axle; rotating its parent around Y steers without disturbing that
+axis. The route is straight now, so the steering groups sit at zero — they are
+kept because they are what makes a turning route possible later.
+
+Three things are worth knowing about the driving:
+
+- **Direction.** The model's forward is local +X, and the road runs along world X,
+  so travelling forwards needs no rotation at all.
+- **Speed.** It eases in and out rather than snapping. The distance for a frame is
+  worked out from the average of the speed at the start and end of that frame,
+  with the moment it reaches full pace handled separately. That is what makes a
+  ten-second journey come out the same length at 30, 60 or 144 frames per second —
+  a plain `speed * delta` would not.
+- **Tires.** Rolling a wheel of radius `r` through distance `d` is exactly `d / r`
+  radians. The asset is scaled up to 5.4 units so it reads as a band truck next to
+  two-unit people, and because the stored radius is measured before scaling, the
+  rolling maths divides by the same factor.
+
+## 7. The three things the party can do
+
+`js/baraat-stage.js` holds one small piece of state: the mode.
+
+| Mode | Key | What happens |
+| --- | --- | --- |
+| `dance` | — | The truck is parked. Everyone dances around it, facing it. |
+| `procession` | SPACE | The truck drives off. Everyone stops dancing and marches after it. |
+| `spotlight` | F | One soloist dances in a pool of light inside a U of onlookers. |
+
+SPACE toggles the procession, F enters the spotlight and then hands it to the next
+character, and ESC returns to dancing. Keystrokes aimed at the passcode box or any
+other input are ignored. On a phone there is no keyboard, so the same two actions
+are buttons in the corner.
+
+The music is the app's own and is not touched by any of this: stopping the truck
+stops the truck, not the song.
+
+## 8. Formations
+
+Every standing place is measured **from the truck**, not from the world. That one
+choice does most of the work: when the truck drives off, the whole formation
+travels with it for free, and each dancer is simply always walking towards a place
+that keeps moving away.
+
+- **Baraat.** Rows start level with the cab and fill in behind it, staggered by
+  half a step row to row so nobody is hidden directly behind someone else. The
+  first rows can only use the strip of road the truck is not standing on, which is
+  what a baraat actually looks like: a few people alongside the band, the rest
+  packed in behind.
+- **Spotlight.** A horseshoe opening towards the viewer, built from the inside
+  out, holding itself far enough back to clear the truck. Outer rows are allowed
+  onto the verge, the way people watching a street performance end up on the
+  pavement. Places are handed out by the angle a dancer is already standing at, so
+  people mostly stay on their own side instead of all crossing the middle.
+
+The pool of light is a flat additive disc, not a real `SpotLight`. Adding a light
+to a scene makes every material in it recompile its shaders, and there are 52
+characters standing in this one.
+
+## 9. Dances, and why the march is hand-animated
+
+Each dance is its own file: `models/pepe2/hot_stepper.gltf` contains the character
+mesh **and** one animation clip. Playing it is ordinary three.js:
+
+```js
+const mixer = new THREE.AnimationMixer(model);
+mixer.clipAction(clip).play();
+// then, every frame:
+mixer.update(secondsSinceLastFrame);
+```
+
+Clips are ranked by how well they read as street celebration — arms-up joy first,
+stepping and bouncing next, floor work after that, and clips that read as
+something going wrong (Falling, Ouch, Seizure) last. Within a tier the order is
+shuffled per character, so the crowd is not forty-eight copies of "Cheer". Each
+dancer also starts at a different point in their loop at a slightly different
+rate; without that, a crowd looks like a chorus line.
+
+**The chase is not a dance clip.** None of the 52 characters has a walk or run
+cycle — this library is dances, and the two or three run-shaped clips belong to
+individual characters. Playing a dance clip while sliding someone across the road
+is exactly the thing to avoid, so the march is animated directly instead:
+
+- thighs swing forwards and back, knees fold as the leg comes through and
+  straighten as the foot lands;
+- arms answer the opposite leg, the way people actually walk;
+- the spine leans into the chase and the body rises on each footfall.
+
+Two details make it hold up. First, the stride is driven by **distance covered**,
+not by time — one full left-right stride per 1.55 units of ground — so the feet
+keep pace with the road instead of skating over it. Second, a bone's rotation is
+expressed in its parent's frame, so the axis each joint has to turn around is
+worked out once at load time and the running loop is just arithmetic. Marching
+cross-fades with the dance clip over about a quarter of a second in both
+directions, so nothing snaps.
+
+The four editor models march too. Their skeletons are mid-dance when the crowd
+adopts them, so there is no rest pose to read off the bones; three.js can put a
+skeleton back into its **bind pose**, which is exactly the reference the gait
+needs, and the app re-poses the model later in the same frame so nothing flickers.
+
+### What would need new animation assets
+
+Real baraat dancing is bhangra and its relatives: shoulder work, arms overhead,
+the *nagin* dance, dhol-driven jumps. **None of that is in this library**, and
+none of it can be faked convincingly by re-timing a hip-hop clip. "Cheer", "Raise
+Roof" and "YMCA" are the closest the catalog gets, which is why they are ranked
+first. Making the celebration authentically Indian would mean adding new clips —
+Mixamo-rigged, one `.gltf` per dance, dropped into `models/<uid>/` and listed in
+`ajax/models.json` alongside the existing ones. Nothing in the crowd code would
+have to change to use them.
+
+The same is true of walking. The procedural march is a fair approximation of a
+jog, but it is an approximation: a real walk cycle, with weight shifting and the
+foot planting rather than pivoting, is animation work, not arithmetic.
+
+## 10. The editor models
+
+The opening scene loads four characters into the app's own editor slots. The crowd
+gives them places in the same formation — by writing to the model's own `settings`
+and calling the app's own `update_pos()` and `update_rot()`, so the sliders keep
+telling the truth about where the model is.
+
+The moment you select one of those models to edit, the baraat lets go of it for
+the rest of the session and stops moving it. Any model you add yourself from the
+library stays exactly where you put it.
+
+One of the four (Ackbub) is the mesh-versus-skeleton case from section 4, and the
+crowd nudges its `scale_gui` so it stands the same height as everyone else. Where
+a model cannot be measured credibly, the app's own value is left alone.
+
+## 11. Loading and performance
+
+48 models is about 128 MB of glTF, `.bin` and textures. They load four at a time
+(two on a phone) and each dancer joins the party as it arrives, so the page stays
+responsive and the scene fills in rather than blocking. The control strip shows
+how many have arrived and then gets out of the way.
+
+Once everyone is there the scene is roughly 1.5 M triangles across about 190 draw
+calls. On a desktop that renders in about 5 ms, with the crowd's own per-frame
+work — moving everyone, turning them, running 48 mixers, and the gait — costing
+close to 1 ms. A phone will work harder; the crowd is not capped there, because
+capping it would mean quietly leaving characters out.
+
+## 12. Framing
+
+The conductor fits the camera to the party as a **rectangle**, not a bounding
+sphere: the celebration is long and shallow, and a sphere would push the camera
+much further back than it needs to be and leave everyone tiny. Each screen axis is
+fitted separately and the larger of the two distances wins.
+
+The viewing angle comes from `camera_start` in `ajax/vars_and_settings.json`; only
+the distance is recomputed. On a tall, narrow screen the camera also looks down
+into the party more steeply, because seen edge-on from a phone everyone hides
+behind the person in front.
+
+While the procession is running, the camera and its orbit target slide by the same
+amount the crowd moved — which keeps the party framed while leaving whatever angle
+and zoom you chose untouched. The framing is recomputed on resize and whenever the
+mode changes, since a ring is a very different shape from a marching column.
+
+## 13. Checking it
+
+```sh
+node --check build/js14.js
+for f in js/*.js; do node --check "$f"; done
+node scripts/test-baraat-car.cjs
+node scripts/test-baraat-crowd.cjs
+python3 -m http.server 8000
+```
+
+The truck test runs the real `.glb` and covers the wheel pivots, ground alignment,
+lane, parked idle, acceleration, tire speed, frame-rate independence, deceleration,
+bad frame deltas, teardown and late loads.
+
+The crowd test runs against the real `ajax/models.json` with stand-in models, and
+covers the cast being exactly the catalog with nobody duplicated or omitted,
+spacing, truck clearance, dance choice and timing variety, the catalog shuffle,
+the broken-asset fallback, the chase moving actual leg bones, the stride being
+distance-driven, the return to dancing, the spotlight ring and cycling, and
+teardown.
+
+Then open <http://localhost:8000>, press ENTER, and check the whole cycle by hand:
+dancing, SPACE, SPACE again, F, F again, ESC — plus the existing controls, the
+library, the sliders and a browser resize.
+
+One console error is not yours: `ajax/get_from_db_for_library.php` contains a
+placeholder response (`{"error":"no tok"}`) and has since the first commit. Its
+JSON parsing error is unrelated to any of this.

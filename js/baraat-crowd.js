@@ -121,16 +121,24 @@
        (disco ball, cards, cubes), which have no skeleton to dance with. */
     function catalog() {
         const source = (window._G && _G.MODELS) || [];
-        const seen = new Set();
-        const cast = [];
+        const byUid = new Map();
         for (const model of source) {
             if (!model || model.kind !== 'animated' || model.category === 'objects') continue;
             if (!model.dances || !model.dances.length) continue;
-            if (seen.has(model.uid)) continue; // The catalog lists henryporter1 twice.
-            seen.add(model.uid);
-            cast.push(model);
+            /* The catalog lists henryporter1 twice, with two overlapping sets of
+               dances. Keeping whichever copy came first would make the character's
+               dance depend on the order the app happened to shuffle its catalog
+               into, so the two entries are merged instead. */
+            const known = byUid.get(model.uid);
+            if (!known) { byUid.set(model.uid, Object.assign({}, model, { dances: model.dances.slice() })); continue; }
+            for (const dance of model.dances) {
+                if (!known.dances.some(seen => seen.file === dance.file)) known.dances.push(dance);
+            }
         }
-        cast.sort((a, b) => (a.uid < b.uid ? -1 : 1)); // The app shuffles _G.MODELS; we want a stable cast.
+        const cast = [...byUid.values()];
+        // The app shuffles _G.MODELS; the baraat should be the same party each time.
+        for (const model of cast) model.dances.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+        cast.sort((a, b) => (a.uid < b.uid ? -1 : 1));
         return cast;
     }
 
