@@ -15,7 +15,8 @@ Everything readable is in `js/`. The obfuscated application bundle,
 | File | What it is |
 | --- | --- |
 | `js/baraat-stage.js` | Shared state: which way the road runs, where the truck is, what the party is doing, and the keyboard shortcuts |
-| `js/baraat-road.js` | The street |
+| `js/baraat-environment.js` | Sky, fog, light, and the contact shadows on the road |
+| `js/baraat-road.js` | The street, its railings and its lamp posts |
 | `js/baraat-car.js` | The band truck |
 | `js/baraat-crowd.js` | All the dancers, their formations, and the marching gait |
 | `js/baraat-views.js` | Where the camera stands: the free one and four fixed ones |
@@ -96,17 +97,46 @@ The bone name prefix is not the same across the catalog — `mixamorig:LeftUpLeg
 always matched by the **end** of their name. That one detail is what makes the
 crowd, the sizing and the gait work for all 52 characters instead of most of them.
 
-## 4b. A note on the sky
+## 5. The evening it happens in
 
-The opening scene uses `scene_skybox01`, which is the only background the trimmed
-UI still offers. Be aware that of the four skybox folders under `img/skyboxes/`,
-**only `skybox_space3` actually contains the six cube faces** — `skybox_space1`,
-`skybox_space2` and `skybox_sky1` hold nothing but a thumbnail, and render as a
-black sky. So `scene_skybox01` points at `skybox_space3`; there is a note in
-`ajax/vars_and_settings.json` saying so. Drop `right/left/top/bottom/front/back.png`
-into `img/skyboxes/skybox_space1/` and it can point back at its own set.
+`js/baraat-environment.js` owns the sky, the fog and the light. Four things are
+worth knowing about it.
 
-## 5. The street
+**The sky is drawn, not loaded.** Of the four skybox folders under
+`img/skyboxes/`, only `skybox_space3` actually contains its six cube faces —
+`skybox_space1`, `skybox_space2` and `skybox_sky1` hold nothing but a thumbnail
+and render as a black sky. Rather than depend on that, the dusk sky is a gradient
+painted into a canvas and mapped onto a sphere **centred on the camera**, because
+the party walks hundreds of units down the road and the sky has to come with it.
+The sphere's equator is therefore exactly eye level, which means the gradient stop
+at 0.5 is the horizon — and it has to be the fog colour, or the road stops against
+the sky instead of fading into it.
+
+**Fog reaches full strength just before the sky does.** `fogFar` is inside
+`skyRadius` on purpose: everything past that distance is pure fog colour, and the
+dome behind it is the same colour at the horizon, so the two meet without a seam.
+Before this the fog was effectively off (`near: 0.0025, far: 9999`) and a 260-unit
+road simply ended in mid-air.
+
+**No lights are added.** The app lights its scene like a studio — a hemisphere
+light at full strength doing nearly all the work, which is right for inspecting one
+model on a grid and wrong for a street. Adding a light would make every material
+in the scene recompile its shaders, and there are 52 characters in it, so the three
+lights the app already made are re-aimed instead: the hemisphere comes down to a
+fill, the directional becomes a low warm key that travels with the party, and the
+point light becomes the glow off the band's deck. Tone mapping is switched to ACES
+**once**, in `start()`, for the same recompiling reason.
+
+All of it is re-asserted every frame and handed back on teardown, because setting
+a scene rebuilds the app's background and fog underneath us.
+
+**Shadows are painted, not cast.** Every dancer and the truck carry a soft dark
+disc just above the asphalt. Real shadow mapping for 52 skinned meshes would cost
+far more than the effect is worth, and at this distance a contact shadow is all
+the eye is asking for — without one, characters read as stickers standing on a
+photograph.
+
+## 6. The street
 
 `js/baraat-road.js` paints one tile of asphalt into a `<canvas>` — speckle, two
 solid edge lines, one dashed centre line — and repeats it along a 260-unit strip,
@@ -119,7 +149,29 @@ tiles**, the painted markings land in exactly the same place after a jump and th
 move is invisible. The app's own `GridHelper` steps aside while the road is up
 (two floors at the same height flicker) and is restored on teardown.
 
-## 6. The truck
+### Street furniture, and the app's editing box
+
+The road carries railings and lamp posts down both kerbs. There are a couple of
+hundred of them, so each kind is a single `InstancedMesh` — one draw call for
+every railing post, one for every lamp pole, one for every head. Both spacings
+divide the texture tile length, so they land in the same place when the road
+re-centres and the jump stays invisible. The lamp heads glow on their own rather
+than being real lights, for the recompiling reason above.
+
+The road also puts the app's own furniture away. With no road the app draws an
+eight-unit editing box: a `GridHelper` floor, a second just under it, and four
+more standing on edge to show how far a model can be dragged. The floor sits a
+millimetre below the asphalt — inside the depth buffer's precision — so it showed
+through in patches, and the walls stood in mid-air across a 260-unit street.
+
+Two things about hiding them. It is re-checked **every frame**, because setting a
+scene does not hide the grid, it throws the old one away and builds a new one, and
+the opening scene is set immediately after the road is built. And the check only
+goes two levels deep rather than traversing the scene, because a full traverse
+walks every bone of 52 skeletons: that measured at about two milliseconds a frame
+of nothing useful.
+
+## 7. The truck
 
 `scripts/prepare-baraat-car.cjs` produced `models/baraat-car/baraat-car.glb` from
 the original conversion: it extracts the truck assembly, recalculates bounds from
@@ -155,7 +207,7 @@ Three things are worth knowing about the driving:
   two-unit people, and because the stored radius is measured before scaling, the
   rolling maths divides by the same factor.
 
-## 7. The three things the party can do
+## 8. The three things the party can do
 
 `js/baraat-stage.js` holds one small piece of state: the mode.
 
@@ -166,7 +218,7 @@ Three things are worth knowing about the driving:
 | `spotlight` | F | One soloist dances in a pool of light inside a U of onlookers. |
 
 SPACE toggles the procession, F calls somebody out to dance in the spotlight and
-each further press calls somebody else, C cycles the camera (section 12), and ESC
+each further press calls somebody else, C cycles the camera (section 13), and ESC
 returns to dancing. Keystrokes aimed at the passcode box or any other input are
 ignored. On a phone there is no keyboard, so the procession and the spotlight are
 buttons in the corner and the cameras are buttons down the side.
@@ -174,7 +226,7 @@ buttons in the corner and the cameras are buttons down the side.
 The music is the app's own and is not touched by any of this: stopping the truck
 stops the truck, not the song.
 
-## 8. Formations
+## 9. Formations
 
 Every standing place is measured **from the truck**, not from the world. That one
 choice does most of the work: when the truck drives off, the whole formation
@@ -237,7 +289,7 @@ The pool of light is a flat additive disc, not a real `SpotLight`. Adding a ligh
 to a scene makes every material in it recompile its shaders, and there are 52
 characters standing in this one.
 
-## 9. Dances, and why the march is hand-animated
+## 10. Dances, and why the march is hand-animated
 
 Each dance is its own file: `models/pepe2/hot_stepper.gltf` contains the character
 mesh **and** one animation clip. Playing it is ordinary three.js:
@@ -294,7 +346,7 @@ The same is true of walking. The procedural march is a fair approximation of a
 jog, but it is an approximation: a real walk cycle, with weight shifting and the
 foot planting rather than pivoting, is animation work, not arithmetic.
 
-## 10. The editor models
+## 11. The editor models
 
 The opening scene loads four characters into the app's own editor slots. The crowd
 gives them places in the same formation — by writing to the model's own `settings`
@@ -309,20 +361,21 @@ One of the four (Ackbub) is the mesh-versus-skeleton case from section 4, and th
 crowd nudges its `scale_gui` so it stands the same height as everyone else. Where
 a model cannot be measured credibly, the app's own value is left alone.
 
-## 11. Loading and performance
+## 12. Loading and performance
 
 48 models is about 128 MB of glTF, `.bin` and textures. They load four at a time
 (two on a phone) and each dancer joins the party as it arrives, so the page stays
 responsive and the scene fills in rather than blocking. The control strip shows
 how many have arrived and then gets out of the way.
 
-Once everyone is there the scene is roughly 1.5 M triangles across about 190 draw
-calls. On a desktop that renders in about 5 ms, with the crowd's own per-frame
-work — moving everyone, turning them, running 48 mixers, and the gait — costing
-close to 1 ms. A phone will work harder; the crowd is not capped there, because
+Once everyone is there the scene is roughly 1.5 M triangles across about 240 draw
+calls — the extra fifty over the crowd alone are the contact shadows, one per
+dancer. On a desktop that renders in about 5 ms, with all the per-frame work —
+moving everyone, turning them, running 48 mixers, the gait, the cameras and the
+environment — costing close to 2 ms. A phone will work harder; the crowd is not capped there, because
 capping it would mean quietly leaving characters out.
 
-## 12. Cameras
+## 13. Cameras
 
 The right-hand strip lists five views. **FREE CAM** is the app's own look button:
 drag to orbit, scroll to zoom. The other four hold a shot for you, and none of
@@ -355,7 +408,7 @@ the soloist), squared, so distance is the main driver, with a small penalty for
 each person standing within a couple of metres of their eyeline. Anyone pressed
 against the vehicle is skipped, or the shot is a wheel arch.
 
-## 13. Fitting the free camera
+## 14. Fitting the free camera
 
 The free camera fits the party as a **rectangle**, not a bounding sphere: the
 celebration is long and shallow, and a sphere would push the camera much further
@@ -382,7 +435,7 @@ stay blank forever; the fit waits for a real viewport and retries. And a fixed
 shot that cannot be worked out, because whatever it was following has gone, is
 never written to the camera: it holds the last good frame instead.
 
-## 14. Why characters used to wink out
+## 15. Why characters used to wink out
 
 Frustum culling tests a mesh's bounding sphere, and for a **skinned** mesh
 three.js measures that from the geometry as authored -- before the skeleton moves
@@ -398,7 +451,7 @@ no fixed relationship to the authored ones here. These meshes are simply always
 submitted (`frustumCulled = false`), which is what the count staying at 189 all the
 way round now demonstrates.
 
-## 15. Checking it
+## 16. Checking it
 
 ```sh
 node --check build/js14.js
@@ -406,6 +459,7 @@ for f in js/*.js; do node --check "$f"; done
 node scripts/test-baraat-car.cjs
 node scripts/test-baraat-crowd.cjs
 node scripts/test-baraat-views.cjs
+node scripts/test-baraat-environment.cjs
 python3 -m http.server 8000
 ```
 
@@ -420,6 +474,12 @@ fallback, the chase moving actual leg bones, the stride being distance-driven,
 the return to dancing, the spotlight sitting just behind the truck, the shuffled
 spotlight order giving everybody exactly one turn a round, nobody ever being inside the truck in any mode or while moving between
 them, and teardown.
+
+The environment test stubs the app's three lights and its renderer, and checks
+that the sky is present and unculled, that fog meets it at the horizon, that tone
+mapping is set once, that no lights are added, that the key and the glow travel
+with the party, that the background and fog are held against the app putting its
+own back, and that teardown hands everything over unchanged.
 
 Then open <http://localhost:8000>, press ENTER, and check the whole cycle by hand:
 dancing, SPACE, SPACE again, F, F again, ESC — plus the existing controls, the

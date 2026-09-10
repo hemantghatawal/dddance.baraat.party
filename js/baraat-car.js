@@ -101,6 +101,17 @@
                 steering.rotation.y = 0;
                 return { wheel: wheel, radius: wheel.userData.wheelRadius };
             });
+            /* The truck gets a contact shadow too. It is added inside the model,
+               which is scaled up, so its size is divided by that same factor. */
+            if (window.BaraatEnvironment) {
+                const shape = window.BaraatStage.TRUCK;
+                const width = shape.length * 0.94;      // A little shorter than the truck.
+                const depth = shape.halfWidth * 2.3;
+                const shadow = window.BaraatEnvironment.groundShadow(width / 2 / modelScale);
+                shadow.scale.z = depth / width;         // The disc starts square.
+                car.add(shadow);
+            }
+
             scene.add(car);
             place();
             publish();

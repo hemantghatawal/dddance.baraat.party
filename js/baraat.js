@@ -9,8 +9,11 @@
 (function () {
     'use strict';
 
+    /* The environment goes first: it changes tone mapping, which makes every
+       material in the scene recompile, so it is done before any model arrives. */
     function parts() {
-        return [window.BaraatRoad, window.BaraatCar, window.BaraatCrowd].filter(Boolean);
+        return [window.BaraatEnvironment, window.BaraatRoad, window.BaraatCar, window.BaraatCrowd]
+            .filter(Boolean);
     }
 
     function ui() { return window.BaraatUI; }

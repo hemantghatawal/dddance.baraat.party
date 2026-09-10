@@ -53,6 +53,7 @@
         stageSpacing: 1.18,   // Room between onlookers along a row.
         onlookerPace: 0.3,    // Onlookers keep time gently instead of dancing full out.
         bodyRadius: 0.95,     // A place holds a person, and people are wider than a point.
+        shadowRadius: 0.58,   // The contact shadow under a dancer's feet.
         facingJitter: 0.4,    // Radians of "not everyone stands perfectly square".
         modelForward: 0       // Extra yaw if the character models face away from +Z.
     });
@@ -338,6 +339,9 @@
         holder.add(root);
 
         keepVisible(root);
+        // A soft disc on the road, so they read as standing on it rather than
+        // hovering over it. It hangs off the holder, so it follows them about.
+        if (window.BaraatEnvironment) holder.add(window.BaraatEnvironment.groundShadow(CONFIG.shadowRadius));
 
         // Read the rest pose before the dance clip has a chance to move anything.
         const rig = captureGait(root);

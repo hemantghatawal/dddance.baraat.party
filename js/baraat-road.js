@@ -19,8 +19,19 @@
         kerbHeight: 0.11,
         asphalt: '#2b2b30',
         paint: '#e8e2d0',
-        kerbColor: 0xb9b2a4,
-        vergeColor: 0x3a3327
+        kerbColor: 0x6f675d,
+        vergeColor: 0x231d1b,   // Dark: it is a huge surface and should not shout.
+
+        /* Street furniture. Both spacings divide tileLength, so they land in the
+           same place after the road re-centres and the jump stays invisible. */
+        railSpacing: 4,
+        railHeight: 0.92,
+        railColor: 0x4a4148,
+        lampSpacing: 16,
+        lampHeight: 4.6,
+        lampReach: 0.9,       // How far the head leans out over the road.
+        lampColor: 0x3c3640,
+        lampGlow: 0xffcf8a
     });
 
     let group = null;
@@ -72,12 +83,80 @@
         return mesh;
     }
 
+    /* Railings and lamp posts down both kerbs.
+     *
+     * There are a couple of hundred of these along 260 units of street, so each
+     * kind is one InstancedMesh: one draw call for every railing post, one for
+     * every lamp pole, one for every lamp head. They hang off the road group, so
+     * they re-centre with it and cost nothing to move. */
+    function addStreetFurniture(group, road) {
+        const from = -CONFIG.length / 2, span = CONFIG.length;
+        const railPosts = Math.floor(span / CONFIG.railSpacing);
+        const lamps = Math.floor(span / CONFIG.lampSpacing);
+        const at = new THREE.Object3D();
+
+        const railMaterial = new THREE.MeshStandardMaterial({ color: CONFIG.railColor, roughness: 0.7, metalness: 0.2 });
+        const posts = new THREE.InstancedMesh(
+            new THREE.BoxBufferGeometry(0.07, CONFIG.railHeight, 0.07), railMaterial, railPosts * 2);
+        posts.frustumCulled = false;
+        let slot = 0;
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < railPosts; i++) {
+                at.position.set(from + i * CONFIG.railSpacing, CONFIG.railHeight / 2,
+                    side * (road.halfWidth + 0.55));
+                at.rotation.set(0, 0, 0);
+                at.updateMatrix();
+                posts.setMatrixAt(slot++, at.matrix);
+            }
+        }
+        group.add(posts);
+
+        // The rail itself is long and straight, so it is just two boxes.
+        for (const side of [-1, 1]) {
+            const rail = new THREE.Mesh(
+                new THREE.BoxBufferGeometry(span, 0.06, 0.06), railMaterial);
+            rail.position.set(0, CONFIG.railHeight, side * (road.halfWidth + 0.55));
+            rail.frustumCulled = false;
+            group.add(rail);
+        }
+
+        const poleMaterial = new THREE.MeshStandardMaterial({ color: CONFIG.lampColor, roughness: 0.6, metalness: 0.3 });
+        const poles = new THREE.InstancedMesh(
+            new THREE.CylinderBufferGeometry(0.06, 0.09, CONFIG.lampHeight, 6), poleMaterial, lamps * 2);
+        // The heads glow on their own rather than needing a light each: fifty-odd
+        // point lights would recompile every material in the scene.
+        const heads = new THREE.InstancedMesh(
+            new THREE.SphereBufferGeometry(0.15, 10, 8),
+            new THREE.MeshBasicMaterial({ color: CONFIG.lampGlow, fog: true }), lamps * 2);
+        poles.frustumCulled = heads.frustumCulled = false;
+        slot = 0;
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < lamps; i++) {
+                const x = from + (i + 0.5) * CONFIG.lampSpacing;
+                const z = side * (road.halfWidth + 0.95);
+                at.rotation.set(0, 0, 0);
+                at.position.set(x, CONFIG.lampHeight / 2, z);
+                at.updateMatrix();
+                poles.setMatrixAt(slot, at.matrix);
+                at.position.set(x, CONFIG.lampHeight - 0.15, z - side * CONFIG.lampReach);
+                at.updateMatrix();
+                heads.setMatrixAt(slot, at.matrix);
+                slot++;
+            }
+        }
+        group.add(poles);
+        group.add(heads);
+    }
+
     function dispose(root) {
+        const geometries = new Set(), materials = new Set();
         root.traverse(part => {
-            if (!part.isMesh) return;
-            part.geometry.dispose();
-            for (const material of [].concat(part.material)) material.dispose();
+            if (!part.isMesh && !part.isInstancedMesh) return;
+            geometries.add(part.geometry);
+            for (const material of [].concat(part.material)) materials.add(material);
         });
+        geometries.forEach(geometry => geometry.dispose());
+        materials.forEach(material => material.dispose());
     }
 
     function start(scene) {
@@ -107,6 +186,8 @@
             group.add(kerb);
         }
 
+        addStreetFurniture(group, road);
+
         scene.add(group);
         update();
     }
@@ -130,11 +211,20 @@
     function hideAppGrids() {
         const scene = group && group.parent;
         if (!scene) return;
-        scene.traverse(part => {
-            if (part.type !== 'GridHelper' || !part.material || !part.material.visible) return;
-            hiddenGrids.push(part);
-            part.material.visible = false;
-        });
+        /* Two levels deep, not a full traverse: the app hangs its grids off the
+           scene or off a container just inside it, while a full traverse would
+           walk every bone of 52 skeletons on every frame, which measured at about
+           two milliseconds of nothing useful. */
+        for (const child of scene.children) {
+            hideIfGrid(child);
+            for (const grandchild of child.children) hideIfGrid(grandchild);
+        }
+    }
+
+    function hideIfGrid(part) {
+        if (part.type !== 'GridHelper' || !part.material || !part.material.visible) return;
+        hiddenGrids.push(part);
+        part.material.visible = false;
     }
 
     function restoreAppGrids() {
