@@ -13,7 +13,8 @@ function canvasStub() {
         getContext: () => ({
             createLinearGradient: () => ({ addColorStop() {} }),
             createRadialGradient: () => ({ addColorStop() {} }),
-            fillRect() {}, set fillStyle(value) {}
+            fillRect() {}, beginPath() {}, arc() {}, fill() {},
+            set fillStyle(value) {}, set globalAlpha(value) {}
         })
     };
 }
@@ -66,14 +67,36 @@ assert.equal(sky.material.fog, false, 'The sky is not itself fogged');
 assert.equal(sky.frustumCulled, false, 'And is never culled out from under us');
 assert.equal(app.scene.background, null, 'The app background steps aside for it');
 
-// --- Fog is set to reach its full strength just before the sky does.
+// --- Fog closes in behind the party rather than sitting at a fixed distance.
 assert.ok(app.scene.fog !== before.fog, 'The scene gets our fog, not the app default');
-assert.equal(app.scene.fog.near, env.CONFIG.fogNear);
-assert.equal(app.scene.fog.far, env.CONFIG.fogFar);
-assert.ok(env.CONFIG.fogFar <= env.CONFIG.skyRadius,
-    'The road is fully fogged by the time it reaches the sky, so the two meet');
 assert.equal('#' + app.scene.fog.color.getHexString(), '#' + new THREE.Color(env.CONFIG.horizon).getHexString(),
-    'The fog is the colour of the horizon it fades into');
+    'The fog is the colour of the night it fades into');
+assert.ok(Math.abs(app.scene.fog.far - app.scene.fog.near - env.CONFIG.fogDepth) < 1e-9,
+    'The fade is a fixed length');
+
+/* The whole point: whichever camera you are on and however far out you have
+   zoomed, the party is clear and the street dies away just behind it. */
+function fogAfterCameraAt(x, y, z) {
+    app.camera.position.set(x, y, z);
+    env.update(1 / 60);
+    return { near: app.scene.fog.near, far: app.scene.fog.far };
+}
+const close = fogAfterCameraAt(0, 8, 14);
+const wide = fogAfterCameraAt(0, 16, 34);
+assert.ok(wide.near > close.near, 'Pulling the camera back pushes the fade back with it');
+assert.ok(close.near >= 14, 'The party is never fogged: the fade starts past its far side');
+assert.ok(wide.far <= env.CONFIG.skyRadius,
+    'Everything is gone before the sky sphere, so the street never meets a hard edge');
+// From a long way out -- a phone holds the free camera forty units back -- the
+// fade still has to finish inside the sky rather than past it.
+const distant = fogAfterCameraAt(0, 30, 80);
+assert.ok(distant.far <= env.CONFIG.skyRadius, 'The fade always finishes before the dome');
+assert.ok(Math.abs(distant.far - distant.near - env.CONFIG.fogDepth) < 1e-9,
+    'And capping the start keeps the fade its full length, rather than squashing it');
+
+const inside = fogAfterCameraAt(0, 1.7, 0);
+assert.equal(inside.near, env.CONFIG.fogMinimum,
+    'Even standing inside the crowd you can see the people around you');
 
 // --- Tone mapping is set once, not per frame: it recompiles every material.
 assert.equal(app.renderer.toneMapping, THREE.ACESFilmicToneMapping);
@@ -84,8 +107,9 @@ let lights = 0;
 app.scene.traverse(part => { if (part.isLight) lights++; });
 assert.equal(lights, 0, 'No lights are added: that would recompile every material in the scene');
 assert.equal(app.hlight.intensity, env.CONFIG.hemisphere, 'The studio hemisphere comes down');
-assert.equal(app.dlight.intensity, env.CONFIG.key, 'And a directional key takes over');
-assert.ok(app.dlight.intensity > app.hlight.intensity, 'The light now comes from somewhere');
+assert.equal(app.dlight.intensity, env.CONFIG.key, 'And a moon takes over from the sun');
+assert.ok(app.plight.intensity > app.dlight.intensity + app.hlight.intensity,
+    'The band truck is the brightest thing on the street, which is what makes it night');
 
 // --- The key light and the truck glow travel with the party.
 stage.truck.x = 40;
@@ -103,8 +127,8 @@ app.scene.fog.far = 9999;
 app.scene.fog.near = 0.0025;
 env.update(1 / 60);
 assert.equal(app.scene.background, null, 'A background put back by the app is taken down again');
-assert.equal(app.scene.fog.far, env.CONFIG.fogFar, 'And the fog is restated, not just re-assigned');
-assert.equal(app.scene.fog.near, env.CONFIG.fogNear);
+assert.ok(app.scene.fog.near >= env.CONFIG.fogMinimum, 'And the fog is restated, not just re-assigned');
+assert.ok(Math.abs(app.scene.fog.far - app.scene.fog.near - env.CONFIG.fogDepth) < 1e-9);
 
 // --- A contact shadow lies flat, just above the road, and is never culled.
 const shadow = env.groundShadow(0.6);
@@ -124,7 +148,8 @@ assert.equal(app.hlight.intensity, before.hemisphere, 'And every light intensity
 assert.equal(app.dlight.intensity, before.key);
 assert.equal(app.plight.intensity, before.point);
 
-console.log('PASS: dusk sky present and unculled, fog meeting the sky at the horizon, tone mapping\n' +
-            '      set once, lights re-aimed rather than added, key and glow travelling with the\n' +
-            '      party, sky riding the camera, background and fog held against the app, contact\n' +
-            '      shadow shape, and a clean handover back on teardown.');
+console.log('PASS: night sky present and unculled, fog closing in behind the party at every camera\n' +
+            '      distance and never past the sky, tone mapping set once, lights re-aimed rather\n' +
+            '      than added with the truck the brightest thing out there, key and glow travelling\n' +
+            '      with the party, sky riding the camera, background and fog held against the app,\n' +
+            '      contact shadow shape, and a clean handover back on teardown.');

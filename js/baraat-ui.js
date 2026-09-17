@@ -13,7 +13,7 @@
     const ICONS = {
         // Each is a 24x24 stroke drawing, coloured by the button around it.
         free: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="4.2"/>',
-        solo: '<circle cx="12" cy="7" r="3"/><path d="M6.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6"/>',
+        stage: '<circle cx="12" cy="7" r="3"/><path d="M6.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6"/>',
         crowd: '<circle cx="7" cy="8.5" r="2.4"/><circle cx="17" cy="8.5" r="2.4"/><path d="M2.5 19c0-3 2-5 4.5-5s4.5 2 4.5 5M12.5 19c0-3 2-5 4.5-5s4.5 2 4.5 5"/>',
         front: '<path d="M3 17h18M6 17V9l3-3h6l3 3v8"/><circle cx="8" cy="17.5" r="1.6"/><circle cx="16" cy="17.5" r="1.6"/>',
         pov: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/>',
@@ -31,8 +31,11 @@
     };
 
     function icon(name) {
+        // A missing key would otherwise be drawn as the literal word "undefined".
+        const drawing = ICONS[name];
+        if (!drawing) return '';
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
-            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + drawing + '</svg>';
     }
 
     const MODES = [

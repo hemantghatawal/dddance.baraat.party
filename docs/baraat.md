@@ -15,7 +15,7 @@ Everything readable is in `js/`. The obfuscated application bundle,
 | File | What it is |
 | --- | --- |
 | `js/baraat-stage.js` | Shared state: which way the road runs, where the truck is, what the party is doing, and the keyboard shortcuts |
-| `js/baraat-environment.js` | Sky, fog, light, and the contact shadows on the road |
+| `js/baraat-environment.js` | Night sky, fog, light, and the contact shadows on the road |
 | `js/baraat-road.js` | The street, its railings and its lamp posts |
 | `js/baraat-car.js` | The band truck |
 | `js/baraat-crowd.js` | All the dancers, their formations, and the marching gait |
@@ -97,34 +97,50 @@ The bone name prefix is not the same across the catalog — `mixamorig:LeftUpLeg
 always matched by the **end** of their name. That one detail is what makes the
 crowd, the sizing and the gait work for all 52 characters instead of most of them.
 
-## 5. The evening it happens in
+## 5. The night it happens in
 
-`js/baraat-environment.js` owns the sky, the fog and the light. Four things are
-worth knowing about it.
+`js/baraat-environment.js` owns the sky, the fog and the light. Two ideas hold it
+together: **the band truck is the light**, because a baraat carries its own
+lighting and at night that is what you see by; and **the night closes in just
+behind the crowd**, so the street never runs away to the horizon.
+
+**The night closes in, and it does so relative to the camera.** A fixed fog
+distance cannot do that job here: the free camera sits about twenty units out on
+a laptop and forty on a phone, and the POV camera stands *inside* the crowd. So
+each frame the fade is worked out from where the camera actually is — it starts
+at the distance to the far side of the party, and everything past that is gone
+within `fogDepth` units. The party is always clear; the street always dies away
+just behind it, at every camera and every zoom.
+
+One cap matters. The fade has to finish before the sky sphere, or the far road will
+poke out past the dome with a hard edge instead of a horizon. It is the *start*
+of the fade that gets capped, not the end — capping the end would squash the fade
+into nothing.
 
 **The sky is drawn, not loaded.** Of the four skybox folders under
-`img/skyboxes/`, only `skybox_space3` actually contains its six cube faces —
-`skybox_space1`, `skybox_space2` and `skybox_sky1` hold nothing but a thumbnail
-and render as a black sky. Rather than depend on that, the dusk sky is a gradient
-painted into a canvas and mapped onto a sphere **centred on the camera**, because
+`img/skyboxes/`, only `skybox_space3` contains its six cube faces — the rest hold
+nothing but a thumbnail and render as a black sky. So the night sky is painted
+into a canvas: a gradient, a few hundred stars thinned towards the horizon, and a
+moon with a halo. It is mapped onto a sphere **centred on the camera**, because
 the party walks hundreds of units down the road and the sky has to come with it.
-The sphere's equator is therefore exactly eye level, which means the gradient stop
+That puts the sphere's equator at exactly eye level, which means the gradient stop
 at 0.5 is the horizon — and it has to be the fog colour, or the road stops against
 the sky instead of fading into it.
 
-**Fog reaches full strength just before the sky does.** `fogFar` is inside
-`skyRadius` on purpose: everything past that distance is pure fog colour, and the
-dome behind it is the same colour at the horizon, so the two meet without a seam.
-Before this the fog was effectively off (`near: 0.0025, far: 9999`) and a 260-unit
-road simply ended in mid-air.
+The canvas is 2048×1024. That is not arbitrary: the texture is magnified
+enormously across a sphere that size, and at 1024 across every star was a soft
+blob several pixels wide. This is roughly one texel per screen pixel at a normal
+field of view, which is what makes them read as points of light rather than
+smudges.
 
 **No lights are added.** The app lights its scene like a studio — a hemisphere
-light at full strength doing nearly all the work, which is right for inspecting one
-model on a grid and wrong for a street. Adding a light would make every material
-in the scene recompile its shaders, and there are 52 characters in it, so the three
-lights the app already made are re-aimed instead: the hemisphere comes down to a
-fill, the directional becomes a low warm key that travels with the party, and the
-point light becomes the glow off the band's deck. Tone mapping is switched to ACES
+light at full strength doing nearly all the work, which is right for inspecting
+one model on a grid and wrong for a street at night. Adding a light would make
+every material in the scene recompile its shaders, and there are 52 characters in
+it, so the three lights the app already made are re-aimed instead: the hemisphere
+drops to just enough fill to keep faces off pure black, the directional becomes a
+dim cool moon, and the point light becomes the glow off the band's deck — the
+brightest thing on the street, by some way. Tone mapping is switched to ACES
 **once**, in `start()`, for the same recompiling reason.
 
 All of it is re-asserted every frame and handed back on teardown, because setting
@@ -156,7 +172,10 @@ hundred of them, so each kind is a single `InstancedMesh` — one draw call for
 every railing post, one for every lamp pole, one for every head. Both spacings
 divide the texture tile length, so they land in the same place when the road
 re-centres and the jump stays invisible. The lamp heads glow on their own rather
-than being real lights, for the recompiling reason above.
+than being real lights, for the recompiling reason above — and each one also
+paints a warm patch of light on the road beneath it, all of them together in one
+more draw call. Thirty-odd real street lamps would have meant thirty-odd lights,
+and every extra light recompiles every material in the scene.
 
 The road also puts the app's own furniture away. With no road the app draws an
 eight-unit editing box: a `GridHelper` floor, a second just under it, and four

@@ -17,10 +17,10 @@
         tileLength: 8,    // World length of one repeat of the painted texture.
         vergeWidth: 26,   // Ground either side of the kerbs.
         kerbHeight: 0.11,
-        asphalt: '#2b2b30',
-        paint: '#e8e2d0',
-        kerbColor: 0x6f675d,
-        vergeColor: 0x231d1b,   // Dark: it is a huge surface and should not shout.
+        asphalt: '#232327',
+        paint: '#d8d2c2',
+        kerbColor: 0x3b352f,
+        vergeColor: 0x121013,   // Dark: it is a huge surface and should not shout.
 
         /* Street furniture. Both spacings divide tileLength, so they land in the
            same place after the road re-centres and the jump stays invisible. */
@@ -30,8 +30,10 @@
         lampSpacing: 16,
         lampHeight: 4.6,
         lampReach: 0.9,       // How far the head leans out over the road.
-        lampColor: 0x3c3640,
-        lampGlow: 0xffcf8a
+        lampColor: 0x2a252e,
+        lampGlow: 0xffcf8a,
+        lampPoolRadius: 2.7,    // The patch of road a lamp appears to light.
+        lampPoolColor: 0xffb45e
     });
 
     let group = null;
@@ -52,7 +54,7 @@
 
         // Speckle, so a large flat surface does not read as a solid colour.
         for (let i = 0; i < 2600; i++) {
-            const grey = 40 + Math.random() * 34;
+            const grey = 30 + Math.random() * 28;
             ctx.fillStyle = 'rgba(' + grey + ',' + grey + ',' + (grey + 4) + ',0.5)';
             ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 2, 2);
         }
@@ -120,6 +122,19 @@
             group.add(rail);
         }
 
+        /* At night the lamps have to look like they are doing something. Real
+           lights would mean thirty-odd of them, and every extra light recompiles
+           every material in the scene, so each lamp gets a warm patch of light
+           painted on the road instead -- all of them in one draw call. */
+        const pools = new THREE.InstancedMesh(
+            new THREE.PlaneBufferGeometry(CONFIG.lampPoolRadius * 2, CONFIG.lampPoolRadius * 2),
+            new THREE.MeshBasicMaterial({
+                map: glowTexture(), color: CONFIG.lampPoolColor, transparent: true,
+                opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, fog: true
+            }), lamps * 2);
+        pools.frustumCulled = false;
+        pools.renderOrder = 2;
+
         const poleMaterial = new THREE.MeshStandardMaterial({ color: CONFIG.lampColor, roughness: 0.6, metalness: 0.3 });
         const poles = new THREE.InstancedMesh(
             new THREE.CylinderBufferGeometry(0.06, 0.09, CONFIG.lampHeight, 6), poleMaterial, lamps * 2);
@@ -141,11 +156,32 @@
                 at.position.set(x, CONFIG.lampHeight - 0.15, z - side * CONFIG.lampReach);
                 at.updateMatrix();
                 heads.setMatrixAt(slot, at.matrix);
+                // The pool lies flat on the road, under the head.
+                at.rotation.set(-Math.PI / 2, 0, 0);
+                at.position.set(x, 0.02, z - side * CONFIG.lampReach);
+                at.updateMatrix();
+                pools.setMatrixAt(slot, at.matrix);
                 slot++;
             }
         }
         group.add(poles);
         group.add(heads);
+        group.add(pools);
+    }
+
+    /* A soft round patch, white so it can be tinted by whatever uses it. */
+    function glowTexture() {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const glow = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        glow.addColorStop(0, 'rgba(255,255,255,0.9)');
+        glow.addColorStop(0.4, 'rgba(255,255,255,0.32)');
+        glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(canvas);
     }
 
     function dispose(root) {
